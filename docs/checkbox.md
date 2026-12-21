@@ -4,7 +4,7 @@ A checkbox is one Matrix control drawn on a `nil.std.game` canvas. The
 application owns its value, focus, and enabled state. The package stores no
 window handles or global theme. Use the same layout box for drawing and input.
 
-## One row
+## One row on a fixed canvas
 
 Import the packages in the application source.
 
@@ -42,6 +42,33 @@ keyboard presses to it. A pointer press can move focus using `hit-test` on the
 row's bounds. For a transformed canvas, supply pointer coordinates in the
 same coordinate system as the boxes.
 
+## Responsive layouts and release inside a row
+
+The [application canvas API](https://github.com/exec-software/exec-nil-framework/blob/0abfa4e766890467641964438fbe889e67f064a1/docs/standard-library/game.md)
+is available in a newer development SDK. The basic example above also
+works on this package's older pinned SDK.
+
+With `open-canvas`, compute each row's bounds after `wait-frame` using
+`canvas-width` and `canvas-height`. Drawing and pointer coordinates already
+use the same logical units. Use `push-clip` and `pop-clip` around each row
+to keep its drawing inside the panel. For a partially visible row, check
+the panel bounds as well as the row bounds when accepting input.
+
+For a click or tap that can be cancelled, process every pointer event in
+order, including several events that arrive in a single frame.
+
+1. On `pointer-press`, remember the enabled row under the pointer and the
+   pointer ID. Keep this capture across frames. Ignore other fingers while
+   the row is captured.
+2. On `pointer-release` from the captured ID, pass the release coordinates
+   and one pointer activation to `checkbox-pressed` for the original row.
+   Clear capture even if the release was outside the row.
+3. On `pointer-cancel`, or if the layout changes, discard the capture
+   without sending an activation. Keep Space handling independent.
+
+See [Daypack's input loop](https://github.com/exec-software/exec-nil-framework-mobile/blob/eef2c102063cdfcc49c468bb71bf04fc7584961e/examples/daypack/src/main.matrix)
+and its [interaction test](https://github.com/exec-software/exec-nil-framework-mobile/blob/eef2c102063cdfcc49c468bb71bf04fc7584961e/tests/test_daypack.py).
+
 ## Behavior
 
 - `make-checkbox` takes a `LayoutBox`, single-line text label and three booleans
@@ -55,9 +82,10 @@ same coordinate system as the boxes.
   top edges are included. Right and bottom edges belong to the next box.
   Space activates only the focused row. A disabled row ignores both inputs,
   suppresses its focus ring and shows its check state in muted ink.
-- Activation occurs on press. Sliding away or cancelling a touch after the
-  press cannot undo it. A scrolling container must resolve gestures before
-  sending an activation. The host owns navigation and accessibility integration.
+- The control responds as soon as the host passes an activation. The fixed
+  example passes the press immediately. Daypack waits for a matching release.
+  A scrolling container must resolve gestures before sending an activation.
+  The host owns navigation and accessibility integration.
 - Use rows at least 48 logical units high for normal interaction. A dimension
   below 16 hides the control and disables its input. In compact rows the mark
   scales down. Labels shrink to fit down to a height of 12 and disappear if
