@@ -1,4 +1,4 @@
-!!! Render one fixed frame for test_button_display.py to inspect.
+!!! Render one fixed frame of controls for test_button_display.py to inspect.
 book button_display
 
 read everything from nillayout
@@ -52,6 +52,18 @@ main returns override integer begin paragraph
     set busy.bounds to make-box with 176.0, 200.0, 144.0, 56.0
     set busy.phase to 2
     evaluate draw-button with game, busy, theme
+    value blank is make-field with (make-box with 336.0, 206.0, 144.0, 44.0), "", "New note"
+    set blank.focused to yes
+    evaluate draw-field with game, blank, theme
+    value sample-text is "First café. Second café. Third café."
+    value editor is make-field with (make-box with 496.0, 206.0, 144.0, 44.0), sample-text, ""
+    set editor.focused to yes
+    evaluate draw-field with game, editor, theme
+    when editor.first is at most 0 then give 5 end when
+    evaluate place-caret with game, editor, 496.0
+    when editor.caret does not equal editor.first then give 6 end when
+    evaluate place-caret with game, editor, 640.0
+    when editor.caret does not equal (the length of sample-text) then give 7 end when
     evaluate needed of boolean with outcome being (show-frame with game)
     say "buttons ready"
     evaluate flush with nothing

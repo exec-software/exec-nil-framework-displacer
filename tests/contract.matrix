@@ -2,6 +2,7 @@ book displacer_contract
 
 read everything from nillayout
 read everything from nildisplacer
+read from_byte from nil.std.text
 
 main returns override integer begin paragraph
     value theme is clay-theme with nothing
@@ -101,6 +102,108 @@ main returns override integer begin paragraph
     set action.variant to "primary"
     set action.label to ""
     when button-activated with action, 20.0, 30.0, yes, yes then give 46 end when
+
+    !!! Keep layout in content coordinates even when only a row fragment is visible.
+    value panel is make-viewport with bounds, 224.0
+    when panel.offset does not equal 0.0 or (viewport-limit with panel) does not equal 168.0 then give 47 end when
+    value first-thumb is scroll-thumb with panel, 4.0, 8.0
+    when first-thumb.x does not equal 206.0 or first-thumb.y does not equal 20.0 or first-thumb.height does not equal 14.0 then give 48 end when
+    evaluate scroll-by with panel, 28.5
+    value row is make-box with minus 4.0, 14.0, 220.0, 32.0
+    value mapped is viewport-box with panel, row
+    when mapped.x does not equal 6.0 or mapped.y does not equal 5.5 or mapped.height does not equal 32.0 then give 49 end when
+    when not (viewport-visible with panel, row) or not (viewport-hit with panel, row, 10.0, 20.0) then give 50 end when
+    when viewport-hit with panel, row, 9.9, 21.0 then give 51 end when
+    when viewport-hit with panel, row, 210.0, 21.0 then give 52 end when
+    when viewport-hit with panel, row, 18.0, 19.9 then give 53 end when
+    when viewport-hit with panel, row, 18.0, 37.5 then give 54 end when
+    value offscreen is make-box with 0.0, 84.5, 50.0, 20.0
+    when viewport-visible with panel, offscreen then give 55 end when
+    when viewport-hit with panel, offscreen, 30.0, 76.0 then give 56 end when
+    evaluate reveal-box with panel, offscreen
+    when panel.offset does not equal 48.5 or not (viewport-visible with panel, offscreen) then give 57 end when
+    evaluate reveal-box with panel, offscreen
+    when panel.offset does not equal 48.5 then give 58 end when
+    evaluate reveal-box with panel, row
+    when panel.offset does not equal 14.0 then give 59 end when
+    evaluate reveal-box with panel, (make-box with 0.0, 60.0, 120.0, 100.0)
+    when panel.offset does not equal 60.0 then give 60 end when
+    evaluate scroll-by with panel, 1000.0
+    value last-thumb is scroll-thumb with panel, 4.0, 20.0
+    when panel.offset does not equal 168.0 or last-thumb.height does not equal 20.0 or last-thumb.y does not equal 56.0 then give 61 end when
+    evaluate resize-viewport with panel, (make-box with 0.0, 0.0, 100.0, 112.0), 224.0
+    when panel.offset does not equal 112.0 then give 62 end when
+    evaluate scroll-by with panel, minus 1000.0
+    when panel.offset does not equal 0.0 then give 63 end when
+    evaluate resize-viewport with panel, bounds, 30.0
+    evaluate scroll-by with panel, 20.0
+    value clip is viewport-clip with panel
+    when panel.offset does not equal 0.0 or clip.height does not equal 30.0 then give 64 end when
+    when viewport-hit with panel, row, 32.0, 50.0 then give 65 end when
+    value hidden-thumb is scroll-thumb with panel, 8.0, 20.0
+    when hidden-thumb.height does not equal 0.0 then give 66 end when
+    evaluate resize-viewport with panel, bounds, minus 20.0
+    when panel.content-height does not equal 0.0 or (viewport-visible with panel, row) then give 67 end when
+    evaluate resize-viewport with panel, (make-box with 0.0, 0.0, 0.0, 0.0), 224.0
+    when viewport-visible with panel, row then give 68 end when
+    value collapsed-thumb is scroll-thumb with panel, 12.0, 14.0
+    when collapsed-thumb.width does not equal 0.0 then give 69 end when
+
+    !!! Traverse only enabled items, including a previously unfocused group.
+    value stops as array of boolean is [no, yes, no, yes, no]
+    when (next-focus with stops, -1, no) does not equal 1 then give 70 end when
+    when (next-focus with stops, -1, yes) does not equal 3 then give 71 end when
+    when (next-focus with stops, 1, no) does not equal 3 then give 72 end when
+    when (next-focus with stops, 3, no) does not equal 1 then give 73 end when
+    when (next-focus with stops, 1, yes) does not equal 3 then give 74 end when
+    when (next-focus with stops, 2, yes) does not equal 1 then give 75 end when
+    when (next-focus with stops, 999, no) does not equal 1 then give 76 end when
+    value one-stop as array of boolean is [yes]
+    when (next-focus with one-stop, 0, yes) does not equal 0 then give 77 end when
+    value unavailable as array of boolean is [no, no]
+    when (next-focus with unavailable, 1, no) does not equal -1 then give 78 end when
+    value empty-group as array of boolean is []
+    when (next-focus with empty-group, 0, yes) does not equal -1 then give 79 end when
+
+    !!! Carets count UTF-8 bytes. Each movement or deletion crosses a full scalar.
+    value editor is make-field with bounds, "Aé雪🙂", "Name"
+    when editor.content does not equal "Aé雪🙂" or editor.caret does not equal 10 or editor.limit does not equal 1024 then give 80 end when
+    when editor.focused or not editor.enabled or editor.hint does not equal "Name" then give 81 end when
+    when field-insert with editor, "Z" then give 82 end when
+    when (field-key with editor, "home") or editor.caret does not equal 10 then give 83 end when
+    set editor.focused to yes
+    when (field-key with editor, "left") or editor.caret does not equal 6 then give 84 end when
+    when (field-key with editor, "left") or editor.caret does not equal 3 then give 85 end when
+    when not (field-insert with editor, "áB") then give 86 end when
+    when editor.content does not equal "AéáB雪🙂" or editor.caret does not equal 6 then give 87 end when
+    when not (field-key with editor, "delete") then give 88 end when
+    when editor.content does not equal "AéáB🙂" or editor.caret does not equal 6 then give 89 end when
+    when (field-key with editor, "right") or editor.caret does not equal 10 then give 90 end when
+    when (field-key with editor, "delete") or not (field-key with editor, "backspace") then give 91 end when
+    when editor.content does not equal "AéáB" or editor.caret does not equal 6 then give 92 end when
+    when (field-key with editor, "home") or (field-key with editor, "backspace") or editor.caret does not equal 0 then give 93 end when
+    when (field-key with editor, "end") or editor.caret does not equal 6 then give 94 end when
+    set editor.enabled to no
+    when (field-key with editor, "backspace") or (field-insert with editor, "Z") then give 95 end when
+    when editor.content does not equal "AéáB" or editor.caret does not equal 6 then give 96 end when
+
+    value entry is make-field with bounds, "", ""
+    set entry.focused to yes
+    set entry.limit to 4
+    when (field-key with entry, "delete") or (field-key with entry, "backspace") or (field-insert with entry, "") then give 97 end when
+    value line-feed is from_byte with 10
+    when (field-insert with entry, "A🙂") or (field-insert with entry, "a" plus line-feed plus "b") then give 98 end when
+    when (field-insert with entry, (from_byte with 195)) or (field-insert with entry, (from_byte with 128)) then give 99 end when
+    when entry.content does not equal "" or entry.caret does not equal 0 then give 100 end when
+    when not (field-insert with entry, "🙂") or (field-insert with entry, "1") then give 101 end when
+    when entry.content does not equal "🙂" or entry.caret does not equal 4 then give 102 end when
+    set entry.caret to 2
+    when not (field-key with entry, "delete") or entry.content does not equal "" or entry.caret does not equal 0 then give 103 end when
+    set entry.caret to 99
+    when not (field-insert with entry, "é") or entry.caret does not equal 2 then give 104 end when
+    when (field-key with entry, "tab") or (field-key with entry, "enter") or entry.content does not equal "é" then give 105 end when
+    value single-line is make-field with bounds, "first" plus (from_byte with 13) plus "second", "hint" plus line-feed plus "second"
+    when single-line.content does not equal "first" or single-line.hint does not equal "hint" then give 106 end when
 
     say "PASS"
     give 0

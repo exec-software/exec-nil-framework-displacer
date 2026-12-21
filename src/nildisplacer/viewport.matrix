@@ -1,0 +1,117 @@
+@pragma once
+book nildisplacer
+
+read everything from nillayout
+
+!!! Bounds are on the canvas. Items start at the content origin (0, 0).
+public Viewport begin record
+    field bounds as LayoutBox
+    field content-height as override double
+    field offset as override double
+end record
+
+nonnegative-distance receives height as override double returns override double begin paragraph
+    when height is greater than 0.0 then give height end when
+    give 0.0
+end paragraph
+
+public make-viewport receives bounds as LayoutBox, content-height as override double returns Viewport begin paragraph
+    give build nildisplacer.Viewport with bounds being bounds,
+        content-height being (nonnegative-distance with content-height), offset being 0.0
+end paragraph
+
+public viewport-limit receives panel as Viewport returns override double begin paragraph
+    give nonnegative-distance with panel.content-height minus panel.bounds.height
+end paragraph
+
+set-scroll-offset receives panel as Viewport, requested as override double returns nothing begin paragraph
+    value limit is viewport-limit with panel
+    set panel.offset to nonnegative-distance with requested
+    when panel.offset is greater than limit then set panel.offset to limit end when
+end paragraph
+
+public scroll-by receives panel as Viewport, delta as override double returns nothing begin paragraph
+    evaluate set-scroll-offset with panel, panel.offset plus delta
+end paragraph
+
+public resize-viewport receives panel as Viewport, bounds as LayoutBox, content-height as override double returns nothing begin paragraph
+    set panel.bounds to bounds
+    set panel.content-height to nonnegative-distance with content-height
+    evaluate set-scroll-offset with panel, panel.offset
+end paragraph
+
+!!! Scroll just far enough to show a focused row. A taller row starts at the top.
+public reveal-box receives panel as Viewport, item as LayoutBox returns nothing begin paragraph
+    value height is panel.bounds.height
+    when height is at most 0.0 or item.height is at most 0.0 then give nothing end when
+    when item.y is less than panel.offset or item.height is greater than height then
+        evaluate set-scroll-offset with panel, item.y
+    otherwise when item.y plus item.height is greater than panel.offset plus height then
+        evaluate set-scroll-offset with panel, item.y plus item.height minus height
+    end when
+end paragraph
+
+!!! Preserve the whole item for layout. Clip its drawing separately.
+public viewport-box receives panel as Viewport, item as LayoutBox returns LayoutBox begin paragraph
+    give make-box with panel.bounds.x plus item.x, panel.bounds.y plus item.y minus panel.offset, item.width, item.height
+end paragraph
+
+public viewport-clip receives panel as Viewport returns LayoutBox begin paragraph
+    value area is panel.bounds
+    variable height as override double is panel.content-height minus panel.offset
+    when height is greater than area.height then set height to area.height end when
+    give make-box with area.x, area.y, area.width, height
+end paragraph
+
+public viewport-hit receives panel as Viewport, item as LayoutBox, x as override double, y as override double returns boolean begin paragraph
+    when not (hit-test with (viewport-clip with panel), x, y) then give no end when
+    give hit-test with (viewport-box with panel, item), x, y
+end paragraph
+
+public viewport-visible receives panel as Viewport, item as LayoutBox returns boolean begin paragraph
+    value area is viewport-clip with panel
+    when area.width is at most 0.0 or area.height is at most 0.0 then give no end when
+    when item.width is at most 0.0 or item.height is at most 0.0 then give no end when
+    value box is viewport-box with panel, item
+    give box.x is less than (area.x plus area.width) and (box.x plus box.width) is greater than area.x and
+        box.y is less than (area.y plus area.height) and (box.y plus box.height) is greater than area.y
+end paragraph
+
+!!! A right-aligned scrollbar indicator. At either limit it meets the track end.
+public scroll-thumb receives panel as Viewport, width as override double, minimum-height as override double returns LayoutBox begin paragraph
+    value area is panel.bounds
+    value limit is viewport-limit with panel
+    when limit is at most 0.0 or width is at most 0.0 or area.width is at most 0.0 or area.height is at most 0.0 then
+        give make-box with area.x, area.y, 0.0, 0.0
+    end when
+    variable thickness as override double is width
+    when thickness is greater than area.width then set thickness to area.width end when
+    variable height as override double is area.height times (area.height over panel.content-height)
+    when height is less than minimum-height then set height to minimum-height end when
+    when height is greater than area.height then set height to area.height end when
+    value travel is (area.height minus height) times (panel.offset over limit)
+    give make-box with area.x plus area.width minus thickness, area.y plus travel, thickness, height
+end paragraph
+
+!!! Start at either end when there is no current focus. Visit each index at most once.
+public next-focus receives enabled as array of boolean, current as number, backwards as boolean returns number begin paragraph
+    value count is the length of enabled
+    variable index as number is current
+    when index is less than 0 or index is at least count then
+        set index to -1
+        when backwards then set index to count end when
+    end when
+    variable visited as number is 0
+    repeat while visited is less than count
+        when backwards then
+            set index to index minus 1
+            when index is less than 0 then set index to count minus 1 end when
+        otherwise
+            set index to index plus 1
+            when index is at least count then set index to 0 end when
+        end when
+        when enabled at index then give index end when
+        set visited to visited plus 1
+    end repeat
+    give -1
+end paragraph
