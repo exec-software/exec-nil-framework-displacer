@@ -1,12 +1,11 @@
 # nil-displacer
 
 A shared Matrix implementation of [Displacer](https://github.com/exec-software/exec-displacer)
-controls for NIL applications. The first control is a checkbox with the
-[Clay palette](https://github.com/exec-software/exec-displacer/blob/master/spec/themes/clay.md),
-a visible focus ring, disabled state and row-wide pointer or touch input.
-It draws on the native `nil.std.game` canvas. No browser is required.
+controls for NIL applications. Checkboxes and text buttons share the
+[Clay palette](https://github.com/exec-software/exec-displacer/blob/master/spec/themes/clay.md)
+and draw directly on the native `nil.std.game` canvas. No browser is required.
 
-[Checkbox guide](docs/checkbox.md) · [Consumer tests](tests/contract.matrix) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+[Checkbox](docs/checkbox.md) · [Button](docs/button.md) · [Consumer tests](tests/contract.matrix) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 [![Support us on Ko-fi](https://img.shields.io/badge/Support_us-Ko--fi-FF5E5B?logo=kofi&logoColor=white)](https://ko-fi.com/execsoftware)
 
@@ -36,13 +35,15 @@ read everything from nillayout
 read nil.std.game
 ```
 
-See the [checkbox guide](docs/checkbox.md) for the frame loop, handling a
-completed click or tap, and overriding individual theme colors. The caller
-owns state, so different panels can have independent themes.
+The [checkbox guide](docs/checkbox.md) covers the frame loop, pointer
+capture and theme overrides. The [button guide](docs/button.md) explains
+how to choose a size, handle keyboard activation and show progress without
+moving nearby controls. The caller owns state, so different panels can
+have independent themes.
 
 ## Scope
 
-This is an experimental first control. The host supplies the window, focus
+The controls are experimental. The host supplies the window, focus
 order and input edges. The [pinned SDK](framework-revision.txt) supports
 fixed canvases with continuous drawing. A [newer development SDK](https://github.com/exec-software/exec-nil-framework/pull/54)
 also supports responsive bounds, clipping, ordered pointer events and

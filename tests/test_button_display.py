@@ -1,16 +1,14 @@
 #!/usr/bin/env python3
 """Check Displacer button pixels on a private software-rendered Xvfb display."""
 import argparse
-import os
 from pathlib import Path
 import select
-import shutil
 import struct
 import subprocess
-import tempfile
 import time
 
-ROOT = Path(__file__).resolve().parents[1]
+from test_package import locked_consumer
+
 PAGE, PRIMARY = 0x141414, 0xF2661A
 
 
@@ -66,31 +64,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--sdk", type=Path, required=True)
     sdk = parser.parse_args().sdk.resolve()
-    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
-    with tempfile.TemporaryDirectory(prefix="nil-buttons-") as directory:
-        root = Path(directory)
-        shutil.copyfile(ROOT / "tests/button_display.matrix", root / "main.matrix")
-        (root / "nil.project.nildata").write_text(f'''nildata 1
-object
-  schema is "nil.project.v1"
-  name is "buttons"
-  entry is "main.matrix"
-  dependencies is an array
-    item is an object
-      name is "nildisplacer"
-      git is "{ROOT.as_uri()}"
-      commit is "{revision}"
-    end object
-  end array
-end object
-''', encoding="utf-8")
-        env = dict(os.environ, NIL_PACKAGE_CACHE=str(root / "cache"), LIBGL_ALWAYS_SOFTWARE="1",
-                   ALSA_CONFIG_PATH=str(root / "no-sound.conf"))
+    with locked_consumer(sdk, "button_display.matrix") as (root, builder, env, saved):
+        env.update(LIBGL_ALWAYS_SOFTWARE="1", ALSA_CONFIG_PATH=str(root / "no-sound.conf"))
         env.pop("WAYLAND_DISPLAY", None)
-        builder = sdk / "nilbuild"
-        subprocess.run([builder, "fetch", "--sdk", sdk], env=env, cwd=root, timeout=120, check=True)
         lock = root / "nil.lock.nildata"
-        saved = lock.read_bytes()
         server = subprocess.Popen(["Xvfb", "-displayfd", "1", "-nolisten", "tcp", "-screen", "0",
                                    "1280x720x24", "-fbdir", root], env=env, stdout=subprocess.PIPE)
         try:
@@ -108,7 +85,16 @@ end object
                             if app.poll() is not None or time.monotonic() >= deadline:
                                 raise AssertionError(f"{target} did not draw buttons: {log.read_text()[-500:]}")
                             time.sleep(0.05)
-                        check((root / "Xvfb_screen0").read_bytes())
+                        # A page flip can reach Xvfb after the app flushes stdout.
+                        deadline = time.monotonic() + 3
+                        while True:
+                            try:
+                                check((root / "Xvfb_screen0").read_bytes())
+                                break
+                            except AssertionError:
+                                if time.monotonic() >= deadline:
+                                    raise
+                                time.sleep(0.05)
                         app.communicate(b"done\n", timeout=10)
                         if app.returncode:
                             raise AssertionError(f"{target} exited with {app.returncode}")
