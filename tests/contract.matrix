@@ -40,6 +40,68 @@ main returns override integer begin paragraph
     value tiny is make-checkbox with (make-box with 0.0, 0.0, 16.0, 16.0), "", no, no, yes
     when not (checkbox-pressed with tiny, 8.0, 8.0, yes, no) then give 22 end when
 
+    value save-button is make-button with bounds, "Save"
+    when save-button.label does not equal "Save" or save-button.variant does not equal "primary" or save-button.size does not equal "md" then give 23 end when
+    when not save-button.enabled or save-button.focused or save-button.hovered or save-button.pressed or save-button.loading or save-button.phase does not equal 0 then give 24 end when
+
+    !!! The target includes the padding above and below the painted face.
+    when not (button-activated with save-button, 10.0, 20.0, yes, no) then give 25 end when
+    when not (button-activated with save-button, 209.5, 75.5, yes, no) then give 26 end when
+    when button-activated with save-button, 210.0, 32.0, yes, no then give 27 end when
+    when button-activated with save-button, 140.0, 76.0, yes, no then give 28 end when
+    when button-activated with save-button, 9.9, 64.0, yes, no then give 29 end when
+    when button-activated with save-button, 12.0, 19.9, yes, no then give 30 end when
+    when button-activated with save-button, 40.0, 36.0, no, yes then give 31 end when
+    set save-button.focused to yes
+    set save-button.hovered to yes
+    set save-button.pressed to yes
+    when button-activated with save-button, 40.0, 36.0, no, no then give 32 end when
+    when not (button-activated with save-button, 0.0, 0.0, no, yes) then give 33 end when
+    when not save-button.focused or not save-button.hovered or not save-button.pressed then give 34 end when
+    set save-button.loading to yes
+    when button-activated with save-button, 40.0, 36.0, yes, yes then give 35 end when
+    set save-button.loading to no
+    set save-button.enabled to no
+    when button-activated with save-button, 40.0, 36.0, yes, yes then give 36 end when
+
+    value action is make-button with bounds, "Go"
+    value sizes as array of text is ["sm", "md", "lg", "xl"]
+    variable index as number is 0
+    repeat while index is less than (the length of sizes)
+        set action.size to sizes at index
+        value face is button-face with action
+        value height is 28.0 plus 8.0 times (index becomes override double)
+        when face.x does not equal 10.0 or face.width does not equal 200.0 then give 37 end when
+        when face.height does not equal height or face.y does not equal (48.0 minus height over 2.0) then give 38 end when
+        set index to index plus 1
+    end repeat
+    set action.focused to yes
+    set action.bounds to make-box with 0.0, 0.0, 100.0, 52.0
+    when not (button-activated with action, 20.0, 20.0, yes, no) then give 39 end when
+    set action.bounds to make-box with 0.0, 0.0, 44.0, 44.0
+    when button-activated with action, 20.0, 20.0, yes, yes then give 40 end when
+    set action.size to "sm"
+    value variants as array of text is ["primary", "accent", "ghost", "outline", "danger", "link"]
+    set index to 0
+    repeat while index is less than (the length of variants)
+        set action.variant to variants at index
+        when not (button-activated with action, 0.0, 0.0, yes, no) then give 41 end when
+        set index to index plus 1
+    end repeat
+    set action.bounds to make-box with 0.0, 0.0, 43.5, 44.0
+    when button-activated with action, 20.0, 20.0, yes, yes then give 42 end when
+    set action.bounds to make-box with 0.0, 0.0, 44.0, 43.5
+    when button-activated with action, 20.0, 20.0, yes, yes then give 43 end when
+    set action.bounds to bounds
+    set action.size to "unknown"
+    when button-activated with action, 20.0, 30.0, yes, yes then give 44 end when
+    set action.size to "md"
+    set action.variant to "unknown"
+    when button-activated with action, 20.0, 30.0, yes, yes then give 45 end when
+    set action.variant to "primary"
+    set action.label to ""
+    when button-activated with action, 20.0, 30.0, yes, yes then give 46 end when
+
     say "PASS"
     give 0
 end paragraph

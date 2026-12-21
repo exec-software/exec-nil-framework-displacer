@@ -1,0 +1,127 @@
+#!/usr/bin/env python3
+"""Check Displacer button pixels on a private software-rendered Xvfb display."""
+import argparse
+import os
+from pathlib import Path
+import select
+import shutil
+import struct
+import subprocess
+import tempfile
+import time
+
+ROOT = Path(__file__).resolve().parents[1]
+PAGE, PRIMARY = 0x141414, 0xF2661A
+
+
+def check(frame):
+    # Xvfb's -fbdir writes XWD. Its header and color table precede the pixels.
+    header = struct.unpack_from(">25I", frame)
+    if header[2:4] != (2, 24) or header[11] != 32 or header[14:17] != (0xff0000, 0xff00, 0xff):
+        raise AssertionError("expected a 24-bit Xvfb TrueColor display")
+    start = header[0] + 12 * header[19]
+    word = struct.Struct("<I" if header[7] == 0 else ">I")
+
+    def pixel(x, y):
+        return word.unpack_from(frame, start + header[12] * y + 4 * x)[0] & 0xffffff
+
+    def expect(x, y, color, tolerance=0):
+        seen = pixel(x, y)
+        if any(abs((seen >> i & 255) - (color >> i & 255)) > tolerance for i in (0, 8, 16)):
+            raise AssertionError(f"pixel ({x},{y}) was {seen:#08x}, expected {color:#08x}")
+
+    # Check face heights, transparent corners, pressed over hover and 40% opacity.
+    for col, (height, color) in enumerate(((36, PRIMARY), (28, 0xff7f33), (44, 0xff9a5c), (52, 0x6d3516))):
+        left, top = 16 + col * 160, 36 - height // 2
+        expect(left, top, PAGE)
+        expect(left + 24, top - 1, PAGE)
+        expect(left + 24, top, color, int(col == 3))
+        expect(left + 24, top + height - 1, color, int(col == 3))
+        expect(left + 24, top + height, PAGE)
+    expect(492, 36, PAGE)  # A disabled button ignores focus.
+    for col, color in enumerate((0x33b7a6, 0x4fd1bf, 0x7ddccf, 0xe05252)):
+        expect(32 + col * 160, 100, color)
+    for x, color in enumerate((PAGE, PRIMARY, PRIMARY, PAGE, PAGE, 0x33b7a6), start=11):
+        expect(x, 100, color)
+    expect(176, 164, PRIMARY)  # Outline only.
+    for col in range(4):
+        x = 16 + col * 160
+        expect(x + 8, 164, PAGE)
+        if not any(pixel(a, b) != PAGE for a in range(x + 50, x + 94) for b in range(156, 172)):
+            raise AssertionError(f"missing label in column {col}")
+    # Only the hovered link should have an unbroken line under its label.
+    for x, hover in ((408, False), (568, True)):
+        line = any(all(pixel(a, b) != PAGE for a in range(x - 8, x + 8)) for b in range(166, 181))
+        if line != hover:
+            raise AssertionError("link underline did not follow hover")
+    for x in (16, 176):
+        expect(x, 228, PRIMARY)
+        expect(x + 143, 228, PRIMARY)
+        expect(x + 144, 228, PAGE)
+    if not any(pixel(x, y) != pixel(x + 160, y) for x in range(16, 160) for y in range(210, 246)):
+        raise AssertionError("the loading indicator did not change phase")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--sdk", type=Path, required=True)
+    sdk = parser.parse_args().sdk.resolve()
+    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+    with tempfile.TemporaryDirectory(prefix="nil-buttons-") as directory:
+        root = Path(directory)
+        shutil.copyfile(ROOT / "tests/button_display.matrix", root / "main.matrix")
+        (root / "nil.project.nildata").write_text(f'''nildata 1
+object
+  schema is "nil.project.v1"
+  name is "buttons"
+  entry is "main.matrix"
+  dependencies is an array
+    item is an object
+      name is "nildisplacer"
+      git is "{ROOT.as_uri()}"
+      commit is "{revision}"
+    end object
+  end array
+end object
+''', encoding="utf-8")
+        env = dict(os.environ, NIL_PACKAGE_CACHE=str(root / "cache"), LIBGL_ALWAYS_SOFTWARE="1",
+                   ALSA_CONFIG_PATH=str(root / "no-sound.conf"))
+        env.pop("WAYLAND_DISPLAY", None)
+        builder = sdk / "nilbuild"
+        subprocess.run([builder, "fetch", "--sdk", sdk], env=env, cwd=root, timeout=120, check=True)
+        lock = root / "nil.lock.nildata"
+        saved = lock.read_bytes()
+        server = subprocess.Popen(["Xvfb", "-displayfd", "1", "-nolisten", "tcp", "-screen", "0",
+                                   "1280x720x24", "-fbdir", root], env=env, stdout=subprocess.PIPE)
+        try:
+            if not select.select([server.stdout], [], [], 10)[0]:
+                raise TimeoutError("Xvfb did not start")
+            env["DISPLAY"] = f":{int(server.stdout.readline())}"
+            for target in ("vm", "native"):
+                command = [builder, "run", "--sdk", sdk, "--locked", "--target", target]
+                log = root / "output.txt"
+                with log.open("wb") as output, subprocess.Popen(command, cwd=root, env=env,
+                        stdout=output, stdin=subprocess.PIPE) as app:
+                    try:
+                        deadline = time.monotonic() + 90
+                        while b"buttons ready" not in log.read_bytes().splitlines():
+                            if app.poll() is not None or time.monotonic() >= deadline:
+                                raise AssertionError(f"{target} did not draw buttons: {log.read_text()[-500:]}")
+                            time.sleep(0.05)
+                        check((root / "Xvfb_screen0").read_bytes())
+                        app.communicate(b"done\n", timeout=10)
+                        if app.returncode:
+                            raise AssertionError(f"{target} exited with {app.returncode}")
+                    finally:
+                        if app.poll() is None:
+                            app.kill()
+                if lock.read_bytes() != saved:
+                    raise AssertionError(f"{target} rewrote the dependency lock")
+                print(f"PASS {target} Displacer button pixels")
+        finally:
+            server.terminate()
+            server.wait(timeout=10)
+
+
+if __name__ == "__main__":
+    main()
