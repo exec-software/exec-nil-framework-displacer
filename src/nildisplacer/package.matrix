@@ -7,6 +7,7 @@ read everything from nildisplacer.theme
 read everything from nildisplacer.button
 read everything from nildisplacer.viewport
 read everything from nildisplacer.field
+read everything from nildisplacer.editbar
 
 !!! A snapshot of the host's state for one row. No hidden focus or selection.
 public Checkbox begin record

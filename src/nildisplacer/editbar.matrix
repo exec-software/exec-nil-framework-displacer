@@ -1,0 +1,58 @@
+@pragma once
+book nildisplacer
+
+read everything from nillayout
+read everything from nildisplacer.theme
+read everything from nildisplacer.button
+read everything from nildisplacer.field
+read nil.std.game
+
+!!! The bar keeps keyboard focus on the field. The host owns pointer
+!!! capture and invokes clipboard operations only after an explicit action.
+edit-tool receives box as LayoutBox, control as TextField, index as number returns Button begin paragraph
+    value width is box.width over 4.0
+    value area is make-box with box.x plus (index becomes override double) times width, box.y, width, box.height
+    variable label as text is "Select all"
+    variable active as boolean is control.content does not equal ""
+    when index equals 1 or index equals 2 then
+        set label to "Cut"
+        when index equals 2 then set label to "Copy" end when
+        set active to (field-selection with control) does not equal ""
+    otherwise when index equals 3 then
+        set label to "Paste"
+        set active to yes
+    end when
+    value tool is make-button with area, label
+    set tool.variant to "ghost"
+    set tool.enabled to active and control.enabled and control.focused
+    set tool.hovered to tool.enabled
+    give tool
+end paragraph
+
+edit-tool-name receives index as number returns text begin paragraph
+    when index equals 0 then give "select-all" end when
+    when index equals 1 then give "cut" end when
+    when index equals 2 then give "copy" end when
+    give "paste"
+end paragraph
+
+!!! Match this action on press and release for the same pointer.
+public edit-bar-hit receives box as LayoutBox, control as TextField, x as override double, y as override double returns text begin paragraph
+    when not (hit-test with box, x, y) then give "" end when
+    repeat for index from 0 to 4
+        value tool is edit-tool with box, control, index
+        when button-activated with tool, x, y, yes, no then give edit-tool-name with index end when
+    end repeat
+    give ""
+end paragraph
+
+!!! Supply the captured action for pressed feedback, or an empty string.
+public draw-edit-bar receives game as GameWindow, box as LayoutBox, control as TextField, pressed as text, theme as DisplacerTheme returns nothing begin paragraph
+    when box.width is less than 176.0 or box.height is less than 44.0 then give nothing end when
+    evaluate draw-rectangle with game, box.x, box.y, box.width, box.height, theme.surface
+    repeat for index from 0 to 4
+        value tool is edit-tool with box, control, index
+        set tool.pressed to pressed equals (edit-tool-name with index)
+        evaluate draw-button with game, tool, theme
+    end repeat
+end paragraph

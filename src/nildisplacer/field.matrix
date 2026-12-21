@@ -6,7 +6,7 @@ read everything from nildisplacer.theme
 read nil.std.game
 read byte_at, substring from nil.std.text
 
-!!! Positions are UTF-8 byte boundaries. first is the visible line's start.
+!!! Positions are UTF-8 byte boundaries. A negative anchor means no selection.
 public TextField begin record
     field bounds as LayoutBox
     field content as text
@@ -16,6 +16,8 @@ public TextField begin record
     field caret as number
     field limit as number
     field first as number
+    field anchor as number
+    field preview as text
 end record
 
 continuation receives octet as number returns boolean begin paragraph
@@ -58,7 +60,7 @@ public make-field receives bounds as LayoutBox, initial as text, hint as text re
     value count is field-prefix with initial, 1024
     give build nildisplacer.TextField with bounds being bounds, content being (substring with initial, 0, count),
         hint being (substring with hint, 0, (field-prefix with hint, 1024)), focused being no, enabled being yes,
-        caret being count, limit being 1024, first being 0
+        caret being count, limit being 1024, first being 0, anchor being -1, preview being ""
 end paragraph
 
 !!! Also recover if the application moved the caret beyond the end or into a scalar.
@@ -83,43 +85,116 @@ field-forward receives source as text, index as number returns number begin para
     give position
 end paragraph
 
-!!! Reject the whole commit if it is invalid or would exceed the byte budget.
-public field-insert receives control as TextField, committed as text returns boolean begin paragraph
-    when not control.enabled or not control.focused or committed equals "" then give no end when
-    value size is the length of control.content
-    value added is the length of committed
-    when control.limit is at most size or added is greater than (control.limit minus size) then give no end when
-    when added is greater than (16384 minus size) or (field-prefix with committed, added) does not equal added then give no end when
+FieldRange begin record
+    field start as number
+    field finish as number
+end record
+
+!!! Keep the direction of the selection in the field. Only slices need ordered ends.
+selected-span receives control as TextField returns FieldRange begin paragraph
     value position is field-boundary with control.content, control.caret
-    value prefix is substring with control.content, 0, position
-    value suffix is substring with control.content, position, size minus position
-    set control.content to prefix plus committed plus suffix
-    set control.caret to position plus added
+    variable anchor as number is position
+    when control.anchor is at least 0 then set anchor to field-boundary with control.content, control.anchor end when
+    when anchor is less than position then give build FieldRange with start being anchor, finish being position end when
+    give build FieldRange with start being position, finish being anchor
+end paragraph
+
+public field-selection receives control as TextField returns text begin paragraph
+    value span is selected-span with control
+    give substring with control.content, span.start, span.finish minus span.start
+end paragraph
+
+public field-select-all receives control as TextField returns nothing begin paragraph
+    when not control.focused or not control.enabled then give nothing end when
+    set control.preview to ""
+    set control.caret to the length of control.content
+    set control.anchor to 0
+    when control.caret equals 0 then set control.anchor to -1 end when
+end paragraph
+
+field-splice receives source as text, span as FieldRange, replacement as text returns text begin paragraph
+    value prefix is substring with source, 0, span.start
+    value suffix is substring with source, span.finish, (the length of source) minus span.finish
+    give prefix plus replacement plus suffix
+end paragraph
+
+!!! A composition can temporarily be longer than its final commit.
+field-accepts receives control as TextField, span as FieldRange, candidate as text, limit as number returns boolean begin paragraph
+    value kept is (the length of control.content) minus (span.finish minus span.start)
+    value added is the length of candidate
+    when added equals 0 or kept is at least limit or added is greater than (limit minus kept) then give no end when
+    when added is greater than (16384 minus kept) then give no end when
+    give (field-prefix with candidate, added) equals added
+end paragraph
+
+public field-preedit receives control as TextField, preview as text returns nothing begin paragraph
+    set control.preview to ""
+    when not control.enabled or not control.focused or preview equals "" then give nothing end when
+    when field-accepts with control, (selected-span with control), preview, 16384 then set control.preview to preview end when
+end paragraph
+
+!!! Reject the whole commit without destroying the selection or its contents.
+public field-insert receives control as TextField, committed as text returns boolean begin paragraph
+    when not control.enabled or not control.focused then give no end when
+    set control.preview to ""
+    value span is selected-span with control
+    when not (field-accepts with control, span, committed, control.limit) then give no end when
+    set control.content to field-splice with control.content, span, committed
+    set control.caret to span.start plus (the length of committed)
+    set control.anchor to -1
     give yes
 end paragraph
 
-!!! Return whether the text changed. Navigation moves only the caret.
-public field-key receives control as TextField, name as text returns boolean begin paragraph
-    when not control.enabled or not control.focused then give no end when
-    value size is the length of control.content
-    value position is field-boundary with control.content, control.caret
-    variable start as number is position
-    variable finish as number is position
-    when name equals "backspace" or name equals "left" then
-        set start to field-boundary with control.content, position minus 1
-        set control.caret to start
-    otherwise when name equals "delete" or name equals "right" then
-        set finish to field-forward with control.content, position
-        set control.caret to finish
-    otherwise when name equals "home" then
-        set control.caret to 0
-    otherwise when name equals "end" then
-        set control.caret to size
+field-move receives control as TextField, target as number, extend as boolean returns nothing begin paragraph
+    when extend and control.anchor is less than 0 then
+        set control.anchor to field-boundary with control.content, control.caret
     end when
-    when start equals finish or (name does not equal "delete" and name does not equal "backspace") then give no end when
-    set control.content to (substring with control.content, 0, start) plus (substring with control.content, finish, size minus finish)
-    set control.caret to start
-    give yes
+    set control.preview to ""
+    set control.caret to target
+    when not extend or control.anchor equals target then set control.anchor to -1 end when
+end paragraph
+
+field-action receives control as TextField, name as text, extend as boolean returns boolean begin paragraph
+    when not control.enabled or not control.focused then give no end when
+    value position is field-boundary with control.content, control.caret
+    value span is selected-span with control
+    variable target as number is position
+    when name equals "backspace" or name equals "delete" then
+        when span.start equals span.finish then
+            when name equals "backspace" then
+                set span.start to field-boundary with control.content, position minus 1
+            otherwise
+                set span.finish to field-forward with control.content, position
+            end when
+        end when
+        evaluate field-move with control, span.start, no
+        when span.start equals span.finish then give no end when
+        set control.content to field-splice with control.content, span, ""
+        give yes
+    otherwise when name equals "left" then
+        set target to field-boundary with control.content, position minus 1
+        when not extend and span.start does not equal span.finish then set target to span.start end when
+    otherwise when name equals "right" then
+        set target to field-forward with control.content, position
+        when not extend and span.start does not equal span.finish then set target to span.finish end when
+    otherwise when name equals "home" then
+        set target to 0
+    otherwise when name equals "end" then
+        set target to the length of control.content
+    otherwise
+        give no
+    end when
+    evaluate field-move with control, target, extend
+    give no
+end paragraph
+
+!!! Both key paths return yes only for deletion. Movement can still need a redraw.
+public field-key receives control as TextField, name as text returns boolean begin paragraph
+    give field-action with control, name, no
+end paragraph
+
+public field-extend receives control as TextField, name as text returns boolean begin paragraph
+    give field-action with control, name, yes
 end paragraph
 
 field-font receives control as TextField returns override double begin paragraph
@@ -154,42 +229,72 @@ field-fit receives game as GameWindow, source as text, start as number, finish a
     give low
 end paragraph
 
-!!! Keep the previous visible start while moving within a long line.
-field-scroll receives game as GameWindow, control as TextField, font as override double, room as override double returns nothing begin paragraph
-    when not control.enabled or not control.focused then
-        set control.first to 0
-        give nothing
-    end when
-    set control.caret to field-boundary with control.content, control.caret
-    set control.first to field-boundary with control.content, control.first
-    when control.first is greater than control.caret then set control.first to control.caret end when
-    when (field-width with game, control.content, control.first, control.caret, font) is greater than room then
-        set control.first to field-fit with game, control.content, control.first, control.caret, font, room, yes
-    otherwise when control.first is greater than 0 then
-        value size is the length of control.content
-        when (field-width with game, control.content, control.first, size, font) is less than room then
-            set control.first to field-fit with game, control.content, 0, size, font, room, yes
+!!! Fit a list label to the same canvas font without slicing a UTF-8 scalar.
+public field-preview-line receives game as GameWindow, source as text, font as override double, room as override double returns text begin paragraph
+    when room is at most 0.0 or font is at most 0.0 or font is greater than 16384.0 then give "" end when
+    variable size as number is field-prefix with source, 16384
+    when size equals (the length of source) and (field-width with game, source, 0, size, font) is at most room then give source end when
+    value marker is text-width with game, "...", font
+    when marker is greater than room then give "" end when
+    when size is greater than 16381 then set size to field-boundary with source, 16381 end when
+    variable count as number is field-fit with game, source, 0, size, font, room minus marker, no
+    repeat while count is greater than 0
+        value label is (substring with source, 0, count) plus "..."
+        when (text-width with game, label, font) is at most room then give label end when
+        set count to field-boundary with source, count minus 1
+    end repeat
+    give "..."
+end paragraph
+
+!!! Scroll a displayed run without moving the committed line during composition.
+field-start receives game as GameWindow, source as text, first as number, caret as number, font as override double, room as override double returns number begin paragraph
+    variable start as number is field-boundary with source, first
+    when start is greater than caret then set start to caret end when
+    when (field-width with game, source, start, caret, font) is greater than room then
+        give field-fit with game, source, start, caret, font, room, yes
+    otherwise when start is greater than 0 then
+        value size is the length of source
+        when (field-width with game, source, start, size, font) is less than room then
+            give field-fit with game, source, 0, size, font, room, yes
         end when
     end when
+    give start
 end paragraph
 
 !!! Position the caret at the nearest boundary of the currently displayed run.
-public place-caret receives game as GameWindow, control as TextField, x as override double returns nothing begin paragraph
+field-point receives game as GameWindow, control as TextField, x as override double, extend as boolean returns nothing begin paragraph
     when not control.enabled or not control.focused then give nothing end when
     when control.bounds.width is less than 44.0 or control.bounds.height is less than 28.0 then give nothing end when
+    !!! Drag beyond the field edge to include hidden text.
+    when extend and x is less than control.bounds.x then
+        evaluate field-move with control, 0, yes
+        give nothing
+    otherwise when extend and x is at least control.bounds.x plus control.bounds.width then
+        evaluate field-move with control, (the length of control.content), yes
+        give nothing
+    end when
     value font is field-font with control
     value room is control.bounds.width minus 26.0
     value start is field-boundary with control.content, control.first
     value finish is field-fit with game, control.content, start, (the length of control.content), font, room, no
     value distance is x minus control.bounds.x minus 12.0
     value position is field-fit with game, control.content, start, finish, font, distance, no
-    set control.caret to position
+    variable target as number is position
     when position is less than finish then
         value after is field-forward with control.content, position
         value left-width is field-width with game, control.content, start, position, font
         value right-width is field-width with game, control.content, start, after, font
-        when distance is at least ((left-width plus right-width) over 2.0) then set control.caret to after end when
+        when distance is at least ((left-width plus right-width) over 2.0) then set target to after end when
     end when
+    evaluate field-move with control, target, extend
+end paragraph
+
+public place-caret receives game as GameWindow, control as TextField, x as override double returns nothing begin paragraph
+    evaluate field-point with game, control, x, no
+end paragraph
+
+public extend-caret receives game as GameWindow, control as TextField, x as override double returns nothing begin paragraph
+    evaluate field-point with game, control, x, yes
 end paragraph
 
 public draw-field receives game as GameWindow, control as TextField, theme as DisplacerTheme returns nothing begin paragraph
@@ -208,18 +313,45 @@ public draw-field receives game as GameWindow, control as TextField, theme as Di
     value room is area.width minus 26.0
     value x is area.x plus 12.0
     value y is area.y plus (area.height minus font) over 2.0
-    evaluate field-scroll with game, control, font, room
+    value span is selected-span with control
+    variable caret as number is field-boundary with control.content, control.caret
+    variable first as number is control.first
     variable ink as number is theme.foreground
     variable source as text is control.content
+    when not active then
+        set control.preview to ""
+        set first to 0
+    otherwise
+        set control.caret to caret
+        when control.preview does not equal "" then
+            set source to field-splice with source, span, control.preview
+            set span.finish to span.start plus (the length of control.preview)
+            set caret to span.finish
+            when first is greater than span.start then set first to span.start end when
+        end when
+        set first to field-start with game, source, first, caret, font, room
+    end when
+    when control.preview equals "" then set control.first to first end when
     when not control.enabled or source equals "" then set ink to theme.muted end when
     when source equals "" then set source to control.hint end when
-    value finish is field-fit with game, source, control.first, (the length of source), font, room, no
-    when finish is greater than control.first then
-        value visible is substring with source, control.first, finish minus control.first
+    value finish is field-fit with game, source, first, (the length of source), font, room, no
+    when active and span.finish is greater than span.start and span.start is less than finish and span.finish is greater than first then
+        when span.finish is greater than finish then set span.finish to finish end when
+        value left is field-width with game, source, first, span.start, font
+        value right is field-width with game, source, first, span.finish, font
+        when control.preview equals "" then
+            value shade is (theme.primary bitwise and 0xFFFFFF00) plus ((theme.primary bitwise and 255) over 4)
+            evaluate draw-rectangle with game, x plus left, y minus 2.0, right minus left, font plus 4.0, shade
+        otherwise
+            evaluate draw-rectangle with game, x plus left, y plus font plus 1.0, right minus left, 2.0, theme.primary
+        end when
+    end when
+    when finish is greater than first then
+        value visible is substring with source, first, finish minus first
         evaluate draw-text with game, visible, x, y, font, ink
     end when
     when active then
-        value distance is field-width with game, control.content, control.first, control.caret, font
+        value distance is field-width with game, source, first, caret, font
         evaluate draw-rectangle with game, x plus distance, y minus 2.0, 2.0, font plus 4.0, theme.primary
     end when
 end paragraph

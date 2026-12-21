@@ -205,6 +205,86 @@ main returns override integer begin paragraph
     value single-line is make-field with bounds, "first" plus (from_byte with 13) plus "second", "hint" plus line-feed plus "second"
     when single-line.content does not equal "first" or single-line.hint does not equal "hint" then give 106 end when
 
+    !!! Select backward from an interior caret, shrink and cross the anchor.
+    value mixed is make-field with bounds, "Aé雪🙂", ""
+    evaluate field-select-all with mixed
+    evaluate field-preedit with mixed, "x"
+    when (field-selection with mixed) does not equal "" or mixed.preview does not equal "" then give 107 end when
+    set mixed.focused to yes
+    when (field-key with mixed, "left") or (field-extend with mixed, "left") then give 108 end when
+    when (field-selection with mixed) does not equal "雪" or mixed.anchor does not equal 6 or mixed.caret does not equal 3 then give 109 end when
+    when (field-extend with mixed, "home") or (field-selection with mixed) does not equal "Aé雪" then give 110 end when
+    when (field-extend with mixed, "right") or (field-selection with mixed) does not equal "é雪" then give 111 end when
+    when (field-extend with mixed, "end") or (field-selection with mixed) does not equal "🙂" then give 112 end when
+    when (field-key with mixed, "left") or mixed.caret does not equal 6 or mixed.anchor does not equal -1 then give 113 end when
+    when (field-extend with mixed, "home") or (field-key with mixed, "right") or mixed.caret does not equal 6 then give 114 end when
+    when (field-extend with mixed, "left") or (field-extend with mixed, "right") or mixed.anchor does not equal -1 then give 115 end when
+    when (field-extend with mixed, "left") or (field-extend with mixed, "left") then give 116 end when
+    when (field-key with mixed, "shift") or (field-selection with mixed) does not equal "é雪" then give 117 end when
+
+    !!! A rejected replacement must preserve both ends, including reverse selections.
+    set mixed.limit to 10
+    when (field-insert with mixed, "🙂é") or (field-insert with mixed, "hi" plus line-feed) then give 118 end when
+    when (field-insert with mixed, "") or (field-insert with mixed, (from_byte with 195)) then give 119 end when
+    when mixed.content does not equal "Aé雪🙂" or mixed.anchor does not equal 6 or mixed.caret does not equal 1 then give 120 end when
+    when not (field-insert with mixed, "試é") or mixed.content does not equal "A試é🙂" then give 121 end when
+    when mixed.caret does not equal 6 or (field-selection with mixed) does not equal "" then give 122 end when
+    when (field-extend with mixed, "home") or not (field-key with mixed, "delete") then give 123 end when
+    when mixed.content does not equal "🙂" or mixed.caret does not equal 0 then give 124 end when
+    evaluate field-select-all with mixed
+    when (field-selection with mixed) does not equal "🙂" or not (field-key with mixed, "backspace") then give 125 end when
+    when mixed.content does not equal "" or mixed.anchor does not equal -1 or mixed.caret does not equal 0 then give 126 end when
+    evaluate field-select-all with mixed
+    when mixed.anchor does not equal -1 then give 127 end when
+
+    !!! Preedit replaces only the displayed selection until a complete commit arrives.
+    value composed is make-field with bounds, "áb", "Hint"
+    set composed.focused to yes
+    set composed.limit to 3
+    evaluate field-select-all with composed
+    evaluate field-preedit with composed, "x"
+    evaluate field-preedit with composed, "xue4"
+    when composed.preview does not equal "xue4" or composed.content does not equal "áb" then give 128 end when
+    when (field-selection with composed) does not equal "áb" or composed.caret does not equal 3 then give 129 end when
+    evaluate field-preedit with composed, ""
+    when composed.preview does not equal "" or (field-selection with composed) does not equal "áb" then give 130 end when
+    evaluate field-preedit with composed, "x" plus line-feed
+    when composed.preview does not equal "" then give 131 end when
+    evaluate field-preedit with composed, "x"
+    when (field-insert with composed, "🙂") or composed.preview does not equal "" or (field-selection with composed) does not equal "áb" then give 132 end when
+    evaluate field-preedit with composed, "xue"
+    when not (field-insert with composed, "雪") or composed.preview does not equal "" or composed.content does not equal "雪" then give 133 end when
+    evaluate field-preedit with composed, "old"
+    when (field-key with composed, "home") or composed.preview does not equal "" then give 134 end when
+    set composed.enabled to no
+    evaluate field-select-all with composed
+    evaluate field-preedit with composed, "x"
+    when (field-extend with composed, "end") or composed.caret does not equal 0 or composed.preview does not equal "" then give 135 end when
+    set composed.enabled to yes
+    set composed.caret to 2
+    set composed.anchor to 999
+    when (field-selection with composed) does not equal "雪" then give 136 end when
+    set composed.limit to 0
+    when not (field-key with composed, "backspace") or composed.content does not equal "" then give 137 end when
+
+    value tools is make-box with 10.0, 20.0, 320.0, 44.0
+    value target-field is make-field with bounds, "", ""
+    when (edit-bar-hit with tools, target-field, 300.0, 22.0) does not equal "" then give 138 end when
+    set target-field.focused to yes
+    when (edit-bar-hit with tools, target-field, 300.0, 22.0) does not equal "paste" then give 139 end when
+    when (edit-bar-hit with tools, target-field, 10.0, 20.0) does not equal "" then give 140 end when
+    evaluate field-insert with target-field, "Café"
+    when (edit-bar-hit with tools, target-field, 10.0, 20.0) does not equal "select-all" then give 141 end when
+    when (edit-bar-hit with tools, target-field, 90.0, 20.0) does not equal "" then give 142 end when
+    evaluate field-select-all with target-field
+    when (edit-bar-hit with tools, target-field, 90.0, 20.0) does not equal "cut" then give 143 end when
+    when (edit-bar-hit with tools, target-field, 170.0, 20.0) does not equal "copy" then give 144 end when
+    when (edit-bar-hit with tools, target-field, 330.0, 20.0) does not equal "" then give 145 end when
+    when (edit-bar-hit with narrow.bounds, target-field, 12.0, 25.0) does not equal "" then give 146 end when
+    set target-field.enabled to no
+    when (edit-bar-hit with tools, target-field, 170.0, 20.0) does not equal "" then give 147 end when
+    when (field-selection with target-field) does not equal "Café" then give 148 end when
+
     say "PASS"
     give 0
 end paragraph

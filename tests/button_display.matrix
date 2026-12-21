@@ -29,7 +29,7 @@ sample receives index as number, style as text, size as text, state as text retu
 end paragraph
 
 main returns override integer begin paragraph
-    value game is needed of GameWindow with outcome being (open-game with "Displacer buttons", 656, 264)
+    value game is needed of GameWindow with outcome being (open-game with "Displacer buttons", 656, 328)
     value theme is clay-theme with nothing
     evaluate needed of boolean with outcome being (next-frame with game, theme.page)
     when (button-width with game, "I", "sm") does not equal 44.0 then give 2 end when
@@ -64,6 +64,46 @@ main returns override integer begin paragraph
     when editor.caret does not equal editor.first then give 6 end when
     evaluate place-caret with game, editor, 640.0
     when editor.caret does not equal (the length of sample-text) then give 7 end when
+
+    !!! Drag both ways from a multibyte boundary. Leaving the box includes hidden text.
+    value drag is make-field with (make-box with 16.0, 270.0, 144.0, 44.0), "AéBCD", ""
+    set drag.focused to yes
+    value start is 28.0 plus (text-width with game, "Aé", 16.0)
+    evaluate place-caret with game, drag, start
+    evaluate extend-caret with game, drag, 28.0
+    when (field-selection with drag) does not equal "Aé" or drag.anchor does not equal 3 then give 8 end when
+    evaluate extend-caret with game, drag, (28.0 plus (text-width with game, "AéBC", 16.0))
+    when (field-selection with drag) does not equal "BC" then give 9 end when
+    evaluate draw-field with game, drag, theme
+    evaluate place-caret with game, drag, start
+    when (field-selection with drag) does not equal "" then give 10 end when
+
+    value composing is make-field with (make-box with 176.0, 270.0, 144.0, 44.0), "Unchanged", ""
+    set composing.focused to yes
+    evaluate field-select-all with composing
+    evaluate field-preedit with composing, "café"
+    evaluate draw-field with game, composing, theme
+    when composing.content does not equal "Unchanged" or (field-selection with composing) does not equal "Unchanged" then give 11 end when
+
+    set editor.bounds to make-box with 336.0, 270.0, 144.0, 44.0
+    evaluate extend-caret with game, editor, 335.0
+    when (field-selection with editor) does not equal sample-text then give 12 end when
+    evaluate draw-field with game, editor, theme
+    when editor.first does not equal 0 then give 13 end when
+    evaluate place-caret with game, editor, 348.0
+    evaluate extend-caret with game, editor, 481.0
+    when (field-selection with editor) does not equal sample-text then give 14 end when
+    set editor.bounds to make-box with 496.0, 270.0, 144.0, 44.0
+    evaluate field-preedit with editor, "A very long composition for the café"
+    evaluate draw-field with game, editor, theme
+    when editor.first does not equal 0 or editor.content does not equal sample-text then give 15 end when
+
+    value short-label is "é雪..."
+    value width is (text-width with game, short-label, 16.0) plus 0.5
+    when (field-preview-line with game, "é雪🙂and more", 16.0, width) does not equal short-label then give 16 end when
+    when (field-preview-line with game, "é", 16.0, width) does not equal "é" then give 17 end when
+    when (field-preview-line with game, sample-text, 16.0, 1.0) does not equal "" then give 18 end when
+    when (field-preview-line with game, sample-text, 16.0, (text-width with game, "...", 16.0)) does not equal "..." then give 19 end when
     evaluate needed of boolean with outcome being (show-frame with game)
     say "buttons ready"
     evaluate flush with nothing
