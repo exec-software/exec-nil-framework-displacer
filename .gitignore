@@ -1,0 +1,9 @@
+/sdk/
+/.deps/
+build/
+*.nil
+*.nilb
+*.o
+*.exe
+__pycache__/
+*.pyc

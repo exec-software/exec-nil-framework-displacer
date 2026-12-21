@@ -1,0 +1,106 @@
+@pragma once
+book nildisplacer
+
+read everything from nillayout
+read nil.std.game
+
+!!! Colors are 0xRRGGBBAA. Every view can have its own theme.
+public DisplacerTheme begin record
+    field page as number
+    field surface as number
+    field selected as number
+    field foreground as number
+    field muted as number
+    field primary as number
+    field accent as number
+    field inverse as number
+end record
+
+public clay-theme returns DisplacerTheme begin paragraph
+    give build nildisplacer.DisplacerTheme with
+        page being 0x141414FF, surface being 0x1A1A1AFF, selected being 0x222222FF,
+        foreground being 0xECE9E5FF, muted being 0x9C9893FF, primary being 0xF2661AFF,
+        accent being 0x33B7A6FF, inverse being 0x0F0F0FFF
+end paragraph
+
+!!! A snapshot of the host's state for one row. No hidden focus or selection.
+public Checkbox begin record
+    field bounds as LayoutBox
+    field label as text
+    field checked as boolean
+    field focused as boolean
+    field enabled as boolean
+end record
+
+public make-checkbox receives bounds as LayoutBox, label as text, checked as boolean, focused as boolean, enabled as boolean returns Checkbox begin paragraph
+    give build nildisplacer.Checkbox with bounds being bounds, label being label,
+        checked being checked, focused being focused, enabled being enabled
+end paragraph
+
+checkbox-fits receives bounds as LayoutBox returns boolean begin paragraph
+    give bounds.width is at least 16.0 and bounds.height is at least 16.0
+end paragraph
+
+!!! Inputs are press edges, in the same logical units as the untransformed canvas.
+public checkbox-pressed receives control as Checkbox, x as override double, y as override double, pointer-pressed as boolean, space-pressed as boolean returns boolean begin paragraph
+    when not control.enabled or not (checkbox-fits with control.bounds) then give no end when
+    give (control.focused and space-pressed) or (pointer-pressed and (hit-test with control.bounds, x, y))
+end paragraph
+
+checkbox-row receives game as GameWindow, control as Checkbox, theme as DisplacerTheme returns nothing begin paragraph
+    variable fill as number is theme.surface
+    when control.checked then set fill to theme.selected end when
+    variable area as LayoutBox is control.bounds
+    when control.enabled and control.focused then
+        evaluate draw-rectangle with game, area.x, area.y, area.width, area.height, theme.primary
+        set area to inset-box with area, 2.0, 2.0
+    end when
+    evaluate draw-rectangle with game, area.x, area.y, area.width, area.height, fill
+end paragraph
+
+checkbox-mark receives game as GameWindow, control as Checkbox, theme as DisplacerTheme, x as override double, y as override double, side as override double returns nothing begin paragraph
+    value stroke is side times 0.1
+    variable ink as number is theme.muted
+    when control.checked and control.enabled then set ink to theme.primary end when
+    evaluate draw-rectangle with game, x, y, side, side, ink
+    when control.checked then
+        value joint-x is x plus side times 0.42
+        value joint-y is y plus side times 0.72
+        evaluate draw-line with game, x plus side times 0.2, y plus side times 0.5, joint-x, joint-y, stroke, theme.inverse
+        evaluate draw-line with game, joint-x, joint-y, x plus side times 0.82, y plus side times 0.28, stroke, theme.inverse
+    end when
+    when not control.checked then
+        value inner is side minus 2.0 times stroke
+        evaluate draw-rectangle with game, x plus stroke, y plus stroke, inner, inner, theme.surface
+    end when
+end paragraph
+
+!!! Keep the whole label inside the row. The canvas has no clipping primitive.
+checkbox-label receives game as GameWindow, control as Checkbox, theme as DisplacerTheme, side as override double returns nothing begin paragraph
+    value area is control.bounds
+    value available is area.width minus 2.5 times side
+    variable size as override double is side
+    value measured is text-width with game, control.label, size
+    when measured is greater than available and measured is greater than 0.0 then
+        set size to size times available over measured
+    end when
+    when size is at least 12.0 then
+        variable ink as number is theme.foreground
+        when not control.enabled then set ink to theme.muted end when
+        evaluate draw-text with game, control.label, area.x plus 2.0 times side, area.y plus (area.height minus size) times 0.5, size, ink
+    end when
+end paragraph
+
+public draw-checkbox receives game as GameWindow, control as Checkbox, theme as DisplacerTheme returns nothing begin paragraph
+    value area is control.bounds
+    when checkbox-fits with area then
+        variable side as override double is 24.0
+        when area.height is less than 48.0 then set side to area.height times 0.5 end when
+        when area.width is less than side times 2.0 then set side to area.width times 0.5 end when
+        evaluate checkbox-row with game, control, theme
+        evaluate checkbox-mark with game, control, theme, area.x plus side times 0.5, area.y plus (area.height minus side) times 0.5, side
+        when area.width is greater than 2.5 times side and control.label does not equal "" then
+            evaluate checkbox-label with game, control, theme, side
+        end when
+    end when
+end paragraph

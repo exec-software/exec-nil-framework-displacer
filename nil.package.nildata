@@ -1,0 +1,17 @@
+nildata 1
+object
+  schema is "nil.package.v1"
+  name is "nildisplacer"
+  description is "Displacer controls and theme roles for the NIL canvas in Matrix"
+  license is "MIT"
+  importPaths is an array
+    item is "src"
+  end array
+  dependencies is an array
+    item is an object
+      name is "nillayout"
+      git is "https://github.com/exec-software/exec-nil-framework-layout.git"
+      commit is "d5e7398b882fc7df8923f14294d84109a0122927"
+    end object
+  end array
+end object

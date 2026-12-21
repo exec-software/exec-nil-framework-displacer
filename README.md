@@ -1,0 +1,53 @@
+# nil-displacer
+
+A shared Matrix implementation of [Displacer](https://github.com/exec-software/exec-displacer)
+controls for NIL applications. The first control is a checkbox with the
+[Clay palette](https://github.com/exec-software/exec-displacer/blob/master/spec/themes/clay.md),
+a visible focus ring, disabled state and row-wide pointer or touch input.
+It draws on the native `nil.std.game` canvas. No browser is required.
+
+[Checkbox guide](docs/checkbox.md) · [Consumer tests](tests/contract.matrix) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+
+[![Support us on Ko-fi](https://img.shields.io/badge/Support_us-Ko--fi-FF5E5B?logo=kofi&logoColor=white)](https://ko-fi.com/execsoftware)
+
+## Use the package
+
+In your application's `nil.project.nildata`, replace `COMMIT` with a reviewed
+40-character commit from [the history](https://github.com/exec-software/exec-nil-framework-displacer/commits/master/).
+
+```text
+  dependencies is an array
+    item is an object
+      name is "nildisplacer"
+      git is "https://github.com/exec-software/exec-nil-framework-displacer.git"
+      commit is "COMMIT"
+    end object
+  end array
+```
+
+Run `nilbuild fetch` with a [package-aware SDK](https://github.com/exec-software/exec-nil-framework/blob/874621388dc3ea280c11245ae317490b0163c202/docs/tools/packages.md).
+The [manifest](nil.package.nildata) brings in [nillayout](https://github.com/exec-software/exec-nil-framework-layout)
+for geometry and hit testing. Commit the generated `nil.lock.nildata` with
+the application. Use `nilbuild run --locked` for subsequent runs.
+
+```matrix
+read everything from nildisplacer
+read everything from nillayout
+read nil.std.game
+```
+
+See the [checkbox guide](docs/checkbox.md) for the frame loop, handling one
+activation per press and overriding individual theme colors. The caller owns
+state, so different panels can have independent themes.
+
+## Scope
+
+This is an experimental first control. The host supplies the window, focus
+order and input edges. The current canvas has a fixed logical size and draws
+every frame. System accessibility, text editing and CSS parsing are still
+open work. Use the standard library's `nil.std.ui` when an OS widget is needed.
+
+## License
+
+[MIT](LICENSE) · Execute Software. The Clay palette follows the original
+[Displacer license](docs/displacer-license.txt).

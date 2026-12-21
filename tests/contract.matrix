@@ -1,0 +1,45 @@
+book displacer_contract
+
+read everything from nillayout
+read everything from nildisplacer
+
+main returns override integer begin paragraph
+    value theme is clay-theme with nothing
+    when theme.page does not equal 0x141414FF or theme.surface does not equal 0x1A1A1AFF then give 1 end when
+    when theme.selected does not equal 0x222222FF or theme.foreground does not equal 0xECE9E5FF then give 2 end when
+    when theme.muted does not equal 0x9C9893FF or theme.inverse does not equal 0x0F0F0FFF then give 3 end when
+    when theme.primary does not equal 0xF2661AFF or theme.accent does not equal 0x33B7A6FF then give 4 end when
+    set theme.primary to 0x123456FF
+    value other is clay-theme with nothing
+    when theme.primary does not equal 0x123456FF or other.primary does not equal 0xF2661AFF then give 5 end when
+
+    value bounds is make-box with 10.0, 20.0, 200.0, 56.0
+    value item is make-checkbox with bounds, "Auto save", no, no, yes
+    when item.label does not equal "Auto save" or item.checked or item.focused or not item.enabled then give 6 end when
+    when not (checkbox-pressed with item, 10.0, 20.0, yes, no) then give 7 end when
+    when not (checkbox-pressed with item, 209.5, 75.5, yes, no) then give 8 end when
+    when checkbox-pressed with item, 210.0, 32.0, yes, no then give 9 end when
+    when checkbox-pressed with item, 140.0, 76.0, yes, no then give 10 end when
+    when checkbox-pressed with item, 9.9, 64.0, yes, no then give 11 end when
+    when checkbox-pressed with item, 12.0, 19.9, yes, no then give 12 end when
+    when checkbox-pressed with item, 24.0, 38.0, no, yes then give 13 end when
+    when item.checked then give 14 end when
+
+    value active is make-checkbox with bounds, "Auto save", yes, yes, yes
+    when not (checkbox-pressed with active, 0.0, 0.0, no, yes) then give 15 end when
+    when not (checkbox-pressed with active, 60.0, 60.0, yes, yes) then give 16 end when
+    when checkbox-pressed with active, 60.0, 60.0, no, no then give 17 end when
+    when not active.checked then give 18 end when
+
+    value disabled is make-checkbox with bounds, "Auto save", yes, yes, no
+    when checkbox-pressed with disabled, 60.0, 60.0, yes, yes then give 19 end when
+    value narrow is make-checkbox with (make-box with 0.0, 0.0, 15.0, 48.0), "", no, yes, yes
+    when checkbox-pressed with narrow, 5.0, 5.0, yes, yes then give 20 end when
+    value short-row is make-checkbox with (make-box with 0.0, 0.0, 48.0, 0.0), "", yes, yes, yes
+    when checkbox-pressed with short-row, 0.0, 0.0, no, yes then give 21 end when
+    value tiny is make-checkbox with (make-box with 0.0, 0.0, 16.0, 16.0), "", no, no, yes
+    when not (checkbox-pressed with tiny, 8.0, 8.0, yes, no) then give 22 end when
+
+    say "PASS"
+    give 0
+end paragraph

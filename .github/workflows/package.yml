@@ -1,0 +1,36 @@
+name: Matrix source package
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          path: package
+          persist-credentials: false
+      - name: Read framework pin
+        id: pin
+        run: |
+          grep -xE '[0-9a-f]{40}' package/framework-revision.txt
+          echo "revision=$(cat package/framework-revision.txt)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: exec-software/exec-nil-framework
+          ref: ${{ steps.pin.outputs.revision }}
+          path: framework
+          persist-credentials: false
+      - name: Build the pinned SDK
+        working-directory: framework
+        env:
+          CMAKE_BUILD_PARALLEL_LEVEL: '4'
+          NIL_RUN_TESTS: 'OFF'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y llvm-18-dev pandoc libsqlite3-dev libpq-dev libx11-dev libzstd-dev
+          export LLVM_DIR=/usr/lib/llvm-18/lib/cmake/llvm
+          scripts/build-sdk.sh
+      - name: Run a locked consumer with the interpreter and native compiler
+        run: python3 -B package/tests/test_package.py --sdk "$PWD/framework/sdk"
