@@ -52,11 +52,14 @@ shows how the same checkbox works in one or two columns.
 
 Use a [viewport](docs/viewport.md) to scroll a list, keep the focused item
 visible and skip disabled controls when navigating with Tab or Shift+Tab.
-The [text field](docs/field.md) accepts committed UTF-8 and moves its caret
-by Unicode scalar. [Framework PR #55](https://github.com/exec-software/exec-nil-framework/pull/55)
-adds host keyboard requests and ordered text, wheel and key events.
-System accessibility, text selection, clipboard operations and CSS parsing
-are still open work.
+The [text field](docs/field.md) accepts UTF-8, selects by keyboard or drag
+and underlines pending input-method text. [Framework PR #55](https://github.com/exec-software/exec-nil-framework/pull/55)
+adds host keyboard requests and ordered text, wheel and key events. The host
+connects clipboard commands to the [selection API](docs/field.md#selection-and-clipboard)
+and forwards composition previews when its input method supplies them.
+The [editing toolbar](docs/field.md#touch-toolbar) exposes the same actions
+to touch users without taking keyboard focus from the field.
+System accessibility and CSS parsing remain open.
 Use the standard library's `nil.std.ui` when an OS widget is needed.
 
 ## License

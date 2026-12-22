@@ -71,6 +71,26 @@ def check(frame):
     if not any(pixel(x, 228) == PRIMARY for x in range(600, 629)):
         raise AssertionError("the end caret scrolled out of view")
 
+    # A partial drag highlights only the selected run. The long reversed
+    # selection starts at the left caret and stops inside the right padding.
+    surface, selection = 0x1a1a1a, 0x4f2d1a
+    expect(31, 282, surface)
+    expect(49, 282, selection, 1)
+    expect(78, 282, surface)
+    expect(348, 292, PRIMARY)
+    for x in (352, 390, 448):
+        expect(x, 282, selection, 1)
+    expect(470, 282, surface)
+    # A preview is underlined instead of highlighted. Its underline and
+    # caret follow the visible part of a long composition.
+    for x in (189, 205, 510, 590):
+        expect(x, 301, PRIMARY)
+        expect(x, 282, surface)
+    expect(243, 301, surface)
+    expect(630, 301, surface)
+    if not any(pixel(x, 292) == PRIMARY for x in range(600, 629)):
+        raise AssertionError("the composition caret scrolled out of view")
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
