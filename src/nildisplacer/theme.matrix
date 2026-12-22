@@ -1,0 +1,28 @@
+@pragma once
+book nildisplacer
+
+!!! Colors are 0xRRGGBBAA. Every view can have its own theme.
+public DisplacerTheme begin record
+    field page as number
+    field surface as number
+    field selected as number
+    field foreground as number
+    field muted as number
+    field primary as number
+    field accent as number
+    field inverse as number
+    field primary-hover as number
+    field primary-active as number
+    field accent-hover as number
+    field accent-active as number
+    field danger as number
+end record
+
+public clay-theme returns DisplacerTheme begin paragraph
+    give build nildisplacer.DisplacerTheme with
+        page being 0x141414FF, surface being 0x1A1A1AFF, selected being 0x222222FF,
+        foreground being 0xECE9E5FF, muted being 0x9C9893FF, primary being 0xF2661AFF,
+        accent being 0x33B7A6FF, inverse being 0x0F0F0FFF,
+        primary-hover being 0xFF7F33FF, primary-active being 0xFF9A5CFF,
+        accent-hover being 0x4FD1BFFF, accent-active being 0x7DDCCFFF, danger being 0xE05252FF
+end paragraph

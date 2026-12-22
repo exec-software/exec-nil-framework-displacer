@@ -3,25 +3,8 @@ book nildisplacer
 
 read everything from nillayout
 read nil.std.game
-
-!!! Colors are 0xRRGGBBAA. Every view can have its own theme.
-public DisplacerTheme begin record
-    field page as number
-    field surface as number
-    field selected as number
-    field foreground as number
-    field muted as number
-    field primary as number
-    field accent as number
-    field inverse as number
-end record
-
-public clay-theme returns DisplacerTheme begin paragraph
-    give build nildisplacer.DisplacerTheme with
-        page being 0x141414FF, surface being 0x1A1A1AFF, selected being 0x222222FF,
-        foreground being 0xECE9E5FF, muted being 0x9C9893FF, primary being 0xF2661AFF,
-        accent being 0x33B7A6FF, inverse being 0x0F0F0FFF
-end paragraph
+read everything from nildisplacer.theme
+read everything from nildisplacer.button
 
 !!! A snapshot of the host's state for one row. No hidden focus or selection.
 public Checkbox begin record

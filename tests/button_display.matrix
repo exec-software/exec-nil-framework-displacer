@@ -1,0 +1,62 @@
+!!! Render one fixed frame for test_button_display.py to inspect.
+book button_display
+
+read everything from nillayout
+read everything from nildisplacer
+read everything from nil.std.io
+read nil.std.core.result
+read nil.std.game
+
+needed of type T receives outcome as Result of T, text returns T begin paragraph
+    consider outcome
+        when Result.Ok holding found then give found
+        when Result.Error holding failure then evaluate panic with failure
+    end consider
+end paragraph
+
+sample receives index as number, style as text, size as text, state as text returns Button begin paragraph
+    value x is 16.0 plus ((index remainder 4) becomes override double) times 160.0
+    value y is 8.0 plus ((index over 4) becomes override double) times 64.0
+    value control is make-button with (make-box with x, y, 144.0, 56.0), "Save"
+    set control.variant to style
+    set control.size to size
+    set control.hovered to state equals "hover" or state equals "pressed"
+    set control.pressed to state equals "pressed"
+    set control.focused to state equals "focus" or state equals "disabled"
+    set control.enabled to state does not equal "disabled"
+    set control.loading to state equals "loading"
+    give control
+end paragraph
+
+main returns override integer begin paragraph
+    value game is needed of GameWindow with outcome being (open-game with "Displacer buttons", 656, 264)
+    value theme is clay-theme with nothing
+    evaluate needed of boolean with outcome being (next-frame with game, theme.page)
+    when (button-width with game, "I", "sm") does not equal 44.0 then give 2 end when
+    when (button-width with game, "", "lg") does not equal 0.0 then give 3 end when
+    when (button-width with game, "Save", "xl") does not equal ((text-width with game, "Save", 18.0) plus 64.0) then give 4 end when
+    evaluate draw-button with game, (sample with 0, "primary", "md", "rest"), theme
+    evaluate draw-button with game, (sample with 1, "primary", "sm", "hover"), theme
+    evaluate draw-button with game, (sample with 2, "primary", "lg", "pressed"), theme
+    evaluate draw-button with game, (sample with 3, "primary", "xl", "disabled"), theme
+    evaluate draw-button with game, (sample with 4, "accent", "md", "focus"), theme
+    evaluate draw-button with game, (sample with 5, "accent", "md", "hover"), theme
+    evaluate draw-button with game, (sample with 6, "accent", "md", "pressed"), theme
+    evaluate draw-button with game, (sample with 7, "danger", "md", "rest"), theme
+    evaluate draw-button with game, (sample with 8, "ghost", "md", "rest"), theme
+    evaluate draw-button with game, (sample with 9, "outline", "md", "rest"), theme
+    evaluate draw-button with game, (sample with 10, "link", "md", "rest"), theme
+    evaluate draw-button with game, (sample with 11, "link", "md", "hover"), theme
+    value busy is sample with 12, "primary", "md", "loading"
+    evaluate draw-button with game, busy, theme
+    set busy.bounds to make-box with 176.0, 200.0, 144.0, 56.0
+    set busy.phase to 2
+    evaluate draw-button with game, busy, theme
+    evaluate needed of boolean with outcome being (show-frame with game)
+    say "buttons ready"
+    evaluate flush with nothing
+    value reply is read_line with nothing
+    evaluate needed of boolean with outcome being (close-game with game)
+    when reply does not equal "done" then give 1 end when
+    give 0
+end paragraph

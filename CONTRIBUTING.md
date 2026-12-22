@@ -14,7 +14,12 @@ using the same lock for both the interpreter and native compiler.
 python3 -B tests/test_audit_paths.py
 python3 -B scripts/audit-paths.py --root .
 python3 -B tests/test_package.py --sdk "$NIL_SDK"
+python3 -B tests/test_button_display.py --sdk "$NIL_SDK"
 ```
+
+The display test needs Linux, Xvfb and Mesa software rendering. It starts
+its own X server and compares button pixels in the interpreter and the
+native executable. It reads only the test framebuffer.
 
 Both the package checks and the security audit must pass. Resolve review
 conversations and get an approval from someone other than the latest pusher.

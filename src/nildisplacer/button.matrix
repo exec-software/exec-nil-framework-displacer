@@ -1,0 +1,213 @@
+@pragma once
+book nildisplacer
+
+read everything from nillayout
+read everything from nildisplacer.theme
+read nil.std.game
+read sqrt, sin, cos from nil.std.math
+
+!!! The host owns focus, capture and the animated loading phase.
+public Button begin record
+    field bounds as LayoutBox
+    field label as text
+    field variant as text
+    field size as text
+    field enabled as boolean
+    field focused as boolean
+    field hovered as boolean
+    field pressed as boolean
+    field loading as boolean
+    field phase as number
+end record
+
+public make-button receives bounds as LayoutBox, label as text returns Button begin paragraph
+    give build nildisplacer.Button with bounds being bounds, label being label, variant being "primary",
+        size being "md", enabled being yes, focused being no, hovered being no, pressed being no,
+        loading being no, phase being 0
+end paragraph
+
+button-height receives size as text returns override double begin paragraph
+    when size equals "sm" then give 28.0 end when
+    when size equals "md" then give 36.0 end when
+    when size equals "lg" then give 44.0 end when
+    when size equals "xl" then give 52.0 end when
+    give 0.0
+end paragraph
+
+button-fits receives control as Button returns boolean begin paragraph
+    value area is control.bounds
+    value height is button-height with control.size
+    when area.width is less than 44.0 or area.height is less than 44.0 then give no end when
+    when height equals 0.0 or height is greater than area.height or control.label equals "" then give no end when
+    value style is control.variant
+    give style equals "primary" or style equals "accent" or style equals "outline" or style equals "ghost" or style equals "danger" or style equals "link"
+end paragraph
+
+!!! Compact faces share the same minimum touch target as larger buttons.
+public button-face receives control as Button returns LayoutBox begin paragraph
+    value area is control.bounds
+    when not (button-fits with control) then give make-box with area.x, area.y, 0.0, 0.0 end when
+    value height is button-height with control.size
+    give make-box with area.x, area.y plus (area.height minus height) times 0.5, area.width, height
+end paragraph
+
+!!! Send the owner's release and the focused Space or Enter edge. The pressed
+!!! appearance alone must never fire the action or repeat it on a redraw.
+public button-activated receives control as Button, x as override double, y as override double, released as boolean, keyboard as boolean returns boolean begin paragraph
+    when not control.enabled or control.loading or not (button-fits with control) then give no end when
+    give (control.focused and keyboard) or (released and (hit-test with control.bounds, x, y))
+end paragraph
+
+button-paint receives control as Button, paint as number returns number begin paragraph
+    when control.enabled then give paint end when
+    give (paint bitwise and 0xFFFFFF00) plus ((paint bitwise and 255) times 2 over 5)
+end paragraph
+
+button-color receives control as Button, theme as DisplacerTheme returns number begin paragraph
+    value interactive is control.enabled and not control.loading
+    when control.variant equals "accent" then
+        when interactive and control.pressed then give theme.accent-active end when
+        when interactive and control.hovered then give theme.accent-hover end when
+        give theme.accent
+    end when
+    when control.variant equals "danger" then give theme.danger end when
+    when interactive and control.pressed then give theme.primary-active end when
+    when interactive and control.hovered then give theme.primary-hover end when
+    give theme.primary
+end paragraph
+
+!!! Draw the face or an outline in disjoint strips. This keeps alpha uniform
+!!! even at the rounded corners and leaves the inside of a ring transparent.
+button-strip receives game as GameWindow, area as LayoutBox, offset as override double, height as override double, start-inset as override double, end-inset as override double, paint as number returns nothing begin paragraph
+    value y is area.y plus offset
+    when end-inset is less than 0.0 then
+        evaluate draw-rectangle with game, area.x plus start-inset, y, area.width minus 2.0 times start-inset, height, paint
+    otherwise
+        value width is end-inset minus start-inset
+        evaluate draw-rectangle with game, area.x plus start-inset, y, width, height, paint
+        evaluate draw-rectangle with game, area.x plus area.width minus end-inset, y, width, height, paint
+    end when
+end paragraph
+
+button-panel receives game as GameWindow, area as LayoutBox, radius as override double, stroke as override double, paint as number returns nothing begin paragraph
+    variable inner as override double is minus 1.0
+    when stroke is greater than 0.0 then set inner to stroke end when
+    evaluate button-strip with game, area, radius, area.height minus 2.0 times radius, 0.0, inner, paint
+    variable row as override double is 0.0
+    repeat while row is less than radius
+        value dy is radius minus row minus 0.5
+        value outer is radius minus (sqrt with radius times radius minus dy times dy)
+        set inner to minus 1.0
+        when stroke is greater than 0.0 and row is at least stroke then
+            value inside is radius minus stroke
+            set inner to radius minus (sqrt with inside times inside minus dy times dy)
+        end when
+        evaluate button-strip with game, area, row, 1.0, outer, inner, paint
+        evaluate button-strip with game, area, area.height minus row minus 1.0, 1.0, outer, inner, paint
+        set row to row plus 1.0
+    end repeat
+end paragraph
+
+button-background receives game as GameWindow, control as Button, face as LayoutBox, theme as DisplacerTheme returns number begin paragraph
+    variable radius as override double is 8.0
+    when control.size equals "sm" then set radius to 6.0 end when
+    when control.size equals "xl" then set radius to 12.0 end when
+    when control.enabled and control.focused then
+        value ring is make-box with face.x minus 4.0, face.y minus 4.0, face.width plus 8.0, face.height plus 8.0
+        evaluate button-panel with game, ring, radius plus 4.0, 2.0, theme.primary
+    end when
+    value color is button-color with control, theme
+    when control.variant equals "link" then give color end when
+    when control.variant equals "ghost" then
+        when not control.enabled or control.loading then give theme.muted end when
+        when control.pressed then give theme.primary end when
+        when control.hovered then give theme.foreground end when
+        give theme.muted
+    end when
+    value paint is button-paint with control, color
+    when control.variant equals "outline" then
+        evaluate button-panel with game, face, radius, 1.0, paint
+        give color
+    end when
+    evaluate button-panel with game, face, radius, 0.0, paint
+    when control.variant equals "danger" and control.enabled and not control.loading then
+        value light is theme.foreground bitwise and 0xFFFFFF00
+        when control.pressed then
+            evaluate button-panel with game, face, radius, 0.0, light plus 64
+        otherwise when control.hovered then
+            evaluate button-panel with game, face, radius, 0.0, light plus 32
+        end when
+    end when
+    give theme.inverse
+end paragraph
+
+!!! The host advances phase only while loading. No timer or hidden clock.
+button-spinner receives game as GameWindow, x as override double, y as override double, side as override double, phase as number, paint as number returns nothing begin paragraph
+    variable step as number is 0
+    repeat while step is less than 8
+        value angle is (((phase remainder 8) plus step) becomes override double) times 0.7853981633974483
+        value dx is side times 0.38 times (cos with angle)
+        value dy is side times 0.38 times (sin with angle)
+        value radius is side times (0.045 plus 0.01 times (step becomes override double))
+        evaluate draw-circle with game, x plus dx, y plus dy, radius, paint
+        set step to step plus 1
+    end repeat
+end paragraph
+
+button-font receives size as text returns override double begin paragraph
+    when size equals "sm" then give 12.0 end when
+    when size equals "lg" then give 16.0 end when
+    when size equals "xl" then give 18.0 end when
+    give 14.0
+end paragraph
+
+!!! Preferred width for an unconstrained text button, including side padding.
+public button-width receives game as GameWindow, label as text, size as text returns override double begin paragraph
+    when (button-height with size) equals 0.0 or label equals "" then give 0.0 end when
+    variable padding as override double is 16.0
+    when size equals "sm" then set padding to 12.0 end when
+    when size equals "lg" then set padding to 24.0 end when
+    when size equals "xl" then set padding to 32.0 end when
+    value width is (text-width with game, label, (button-font with size)) plus 2.0 times padding
+    when width is less than 44.0 then give 44.0 end when
+    give width
+end paragraph
+
+button-content receives game as GameWindow, control as Button, face as LayoutBox, paint as number returns nothing begin paragraph
+    value middle is face.y plus face.height over 2.0
+    variable center as override double is face.x plus face.width over 2.0
+    variable font as override double is button-font with control.size
+    variable label as text is control.label
+    variable width as override double is text-width with game, label, font
+    value room is face.width minus 8.0
+    when control.loading then
+        value side is font plus 2.0
+        value slot is side plus 6.0
+        when width plus slot is greater than room then
+            evaluate button-spinner with game, center, middle, side, control.phase, paint
+            give nothing
+        end when
+        evaluate button-spinner with game, center minus (width plus 6.0) over 2.0, middle, side, control.phase, paint
+        set center to center plus slot over 2.0
+    end when
+    when width is greater than room then
+        set font to font times room over width
+        when font is less than 12.0 then
+            set font to 12.0
+            set label to "..."
+        end when
+        set width to text-width with game, label, font
+    end when
+    evaluate draw-text-centered with game, label, center, middle minus font over 2.0, font, paint
+    when control.variant equals "link" and control.enabled and control.hovered and not control.loading then
+        evaluate draw-rectangle with game, center minus width over 2.0, middle plus font over 2.0 plus 1.0, width, 1.0, paint
+    end when
+end paragraph
+
+public draw-button receives game as GameWindow, control as Button, theme as DisplacerTheme returns nothing begin paragraph
+    value face is button-face with control
+    when face.width is greater than 0.0 then
+        value ink is button-background with game, control, face, theme
+        evaluate button-content with game, control, face, (button-paint with control, ink)
+    end when
+end paragraph
