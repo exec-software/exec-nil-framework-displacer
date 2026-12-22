@@ -75,7 +75,7 @@ checkbox-mark receives game as GameWindow, control as Checkbox, theme as Displac
     end when
 end paragraph
 
-!!! Keep the whole label inside the row. The canvas has no clipping primitive.
+!!! Fit the label even on older SDKs without canvas clipping.
 checkbox-label receives game as GameWindow, control as Checkbox, theme as DisplacerTheme, side as override double returns nothing begin paragraph
     value area is control.bounds
     value available is area.width minus 2.5 times side

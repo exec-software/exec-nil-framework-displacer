@@ -36,16 +36,21 @@ read everything from nillayout
 read nil.std.game
 ```
 
-See the [checkbox guide](docs/checkbox.md) for the frame loop, handling one
-activation per press and overriding individual theme colors. The caller owns
-state, so different panels can have independent themes.
+See the [checkbox guide](docs/checkbox.md) for the frame loop, handling a
+completed click or tap, and overriding individual theme colors. The caller
+owns state, so different panels can have independent themes.
 
 ## Scope
 
 This is an experimental first control. The host supplies the window, focus
-order and input edges. The current canvas has a fixed logical size and draws
-every frame. System accessibility, text editing and CSS parsing are still
-open work. Use the standard library's `nil.std.ui` when an OS widget is needed.
+order and input edges. The [pinned SDK](framework-revision.txt) supports
+fixed canvases with continuous drawing. A [newer development SDK](https://github.com/exec-software/exec-nil-framework/pull/54)
+also supports responsive bounds, clipping, ordered pointer events and
+on-demand drawing. [Daypack](https://github.com/exec-software/exec-nil-framework-mobile/blob/eef2c102063cdfcc49c468bb71bf04fc7584961e/examples/daypack/src/main.matrix)
+shows how the same checkbox works in one or two columns.
+
+System accessibility, text editing and CSS parsing are still open work.
+Use the standard library's `nil.std.ui` when an OS widget is needed.
 
 ## License
 
