@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check Displacer button pixels on a private software-rendered Xvfb display."""
+"""Check Displacer controls on a private software-rendered Xvfb display."""
 import argparse
 from pathlib import Path
 import select
@@ -58,6 +58,18 @@ def check(frame):
         expect(x + 144, 228, PAGE)
     if not any(pixel(x, y) != pixel(x + 160, y) for x in range(16, 160) for y in range(210, 246)):
         raise AssertionError("the loading indicator did not change phase")
+    # The hint and contents stay inside the focused fields. The right-hand
+    # caret follows the final glyph even though the beginning is offscreen.
+    for x in (336, 496):
+        expect(x, 228, PRIMARY)
+        expect(x + 2, 228, 0x1a1a1a)
+        expect(x + 142, 228, PRIMARY)
+        expect(x + 144, 228, PAGE)
+        if not any(pixel(a, b) != 0x1a1a1a for a in range(x + 18, x + 64) for b in range(220, 236)):
+            raise AssertionError("missing field text")
+    expect(348, 228, PRIMARY)
+    if not any(pixel(x, 228) == PRIMARY for x in range(600, 629)):
+        raise AssertionError("the end caret scrolled out of view")
 
 
 def main():
@@ -103,7 +115,7 @@ def main():
                             app.kill()
                 if lock.read_bytes() != saved:
                     raise AssertionError(f"{target} rewrote the dependency lock")
-                print(f"PASS {target} Displacer button pixels")
+                print(f"PASS {target} Displacer button and field pixels")
         finally:
             server.terminate()
             server.wait(timeout=10)

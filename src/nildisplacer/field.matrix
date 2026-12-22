@@ -1,0 +1,225 @@
+@pragma once
+book nildisplacer
+
+read everything from nillayout
+read everything from nildisplacer.theme
+read nil.std.game
+read byte_at, substring from nil.std.text
+
+!!! Positions are UTF-8 byte boundaries. first is the visible line's start.
+public TextField begin record
+    field bounds as LayoutBox
+    field content as text
+    field hint as text
+    field focused as boolean
+    field enabled as boolean
+    field caret as number
+    field limit as number
+    field first as number
+end record
+
+continuation receives octet as number returns boolean begin paragraph
+    give octet is at least 128 and octet is less than 192
+end paragraph
+
+!!! Accept complete UTF-8 scalars only. Exclude controls and line separators.
+field-unit receives source as text, index as number returns number begin paragraph
+    value lead is byte_at with source, index
+    when lead is at least 32 and lead is less than 127 then give 1 end when
+    when lead is less than 194 or lead is greater than 244 then give 0 end when
+    value second is byte_at with source, index plus 1
+    when not (continuation with second) then give 0 end when
+    when lead equals 194 and second is less than 160 then give 0 end when
+    when lead is less than 224 then give 2 end when
+    value third is byte_at with source, index plus 2
+    when not (continuation with third) then give 0 end when
+    when lead equals 224 and second is less than 160 then give 0 end when
+    when lead equals 237 and second is at least 160 then give 0 end when
+    when lead equals 226 and second equals 128 and (third equals 168 or third equals 169) then give 0 end when
+    when lead is less than 240 then give 3 end when
+    when lead equals 240 and second is less than 144 then give 0 end when
+    when lead equals 244 and second is at least 144 then give 0 end when
+    when not (continuation with (byte_at with source, index plus 3)) then give 0 end when
+    give 4
+end paragraph
+
+field-prefix receives source as text, limit as number returns number begin paragraph
+    value size is the length of source
+    variable index as number is 0
+    repeat while index is less than size and index is less than limit
+        value step is field-unit with source, index
+        when step equals 0 or index plus step is greater than limit then stop repeating end when
+        set index to index plus step
+    end repeat
+    give index
+end paragraph
+
+public make-field receives bounds as LayoutBox, initial as text, hint as text returns TextField begin paragraph
+    value count is field-prefix with initial, 1024
+    give build nildisplacer.TextField with bounds being bounds, content being (substring with initial, 0, count),
+        hint being (substring with hint, 0, (field-prefix with hint, 1024)), focused being no, enabled being yes,
+        caret being count, limit being 1024, first being 0
+end paragraph
+
+!!! Also recover if the application moved the caret beyond the end or into a scalar.
+field-boundary receives source as text, index as number returns number begin paragraph
+    when index is at least (the length of source) then give the length of source end when
+    variable position as number is index
+    repeat while position is greater than 0
+        when not (continuation with (byte_at with source, position)) then give position end when
+        set position to position minus 1
+    end repeat
+    give 0
+end paragraph
+
+field-forward receives source as text, index as number returns number begin paragraph
+    value size is the length of source
+    when index is at least size then give size end when
+    variable position as number is index plus 1
+    repeat while position is less than size
+        when not (continuation with (byte_at with source, position)) then stop repeating end when
+        set position to position plus 1
+    end repeat
+    give position
+end paragraph
+
+!!! Reject the whole commit if it is invalid or would exceed the byte budget.
+public field-insert receives control as TextField, committed as text returns boolean begin paragraph
+    when not control.enabled or not control.focused or committed equals "" then give no end when
+    value size is the length of control.content
+    value added is the length of committed
+    when control.limit is at most size or added is greater than (control.limit minus size) then give no end when
+    when added is greater than (16384 minus size) or (field-prefix with committed, added) does not equal added then give no end when
+    value position is field-boundary with control.content, control.caret
+    value prefix is substring with control.content, 0, position
+    value suffix is substring with control.content, position, size minus position
+    set control.content to prefix plus committed plus suffix
+    set control.caret to position plus added
+    give yes
+end paragraph
+
+!!! Return whether the text changed. Navigation moves only the caret.
+public field-key receives control as TextField, name as text returns boolean begin paragraph
+    when not control.enabled or not control.focused then give no end when
+    value size is the length of control.content
+    value position is field-boundary with control.content, control.caret
+    variable start as number is position
+    variable finish as number is position
+    when name equals "backspace" or name equals "left" then
+        set start to field-boundary with control.content, position minus 1
+        set control.caret to start
+    otherwise when name equals "delete" or name equals "right" then
+        set finish to field-forward with control.content, position
+        set control.caret to finish
+    otherwise when name equals "home" then
+        set control.caret to 0
+    otherwise when name equals "end" then
+        set control.caret to size
+    end when
+    when start equals finish or (name does not equal "delete" and name does not equal "backspace") then give no end when
+    set control.content to (substring with control.content, 0, start) plus (substring with control.content, finish, size minus finish)
+    set control.caret to start
+    give yes
+end paragraph
+
+field-font receives control as TextField returns override double begin paragraph
+    when control.bounds.height is at least 44.0 then give 16.0 end when
+    give 14.0
+end paragraph
+
+field-width receives game as GameWindow, source as text, start as number, finish as number, font as override double returns override double begin paragraph
+    when finish is at most start then give 0.0 end when
+    give text-width with game, (substring with source, start, finish minus start), font
+end paragraph
+
+!!! Find a whole prefix or suffix that fits. Measure complete runs for kerning.
+field-fit receives game as GameWindow, source as text, start as number, finish as number, font as override double, room as override double, backwards as boolean returns number begin paragraph
+    when (field-width with game, source, start, finish, font) is at most room then
+        when backwards then give start end when
+        give finish
+    end when
+    variable low as number is start
+    variable high as number is finish
+    repeat while low is less than high
+        value position is field-boundary with source, (low plus high) over 2
+        value after is field-forward with source, position
+        variable earlier as boolean is no
+        when backwards then
+            set earlier to (field-width with game, source, position, finish, font) is at most room
+        otherwise
+            set earlier to (field-width with game, source, start, after, font) is greater than room
+        end when
+        when earlier then set high to position otherwise set low to after end when
+    end repeat
+    give low
+end paragraph
+
+!!! Keep the previous visible start while moving within a long line.
+field-scroll receives game as GameWindow, control as TextField, font as override double, room as override double returns nothing begin paragraph
+    when not control.enabled or not control.focused then
+        set control.first to 0
+        give nothing
+    end when
+    set control.caret to field-boundary with control.content, control.caret
+    set control.first to field-boundary with control.content, control.first
+    when control.first is greater than control.caret then set control.first to control.caret end when
+    when (field-width with game, control.content, control.first, control.caret, font) is greater than room then
+        set control.first to field-fit with game, control.content, control.first, control.caret, font, room, yes
+    otherwise when control.first is greater than 0 then
+        value size is the length of control.content
+        when (field-width with game, control.content, control.first, size, font) is less than room then
+            set control.first to field-fit with game, control.content, 0, size, font, room, yes
+        end when
+    end when
+end paragraph
+
+!!! Position the caret at the nearest boundary of the currently displayed run.
+public place-caret receives game as GameWindow, control as TextField, x as override double returns nothing begin paragraph
+    when not control.enabled or not control.focused then give nothing end when
+    when control.bounds.width is less than 44.0 or control.bounds.height is less than 28.0 then give nothing end when
+    value font is field-font with control
+    value room is control.bounds.width minus 26.0
+    value start is field-boundary with control.content, control.first
+    value finish is field-fit with game, control.content, start, (the length of control.content), font, room, no
+    value distance is x minus control.bounds.x minus 12.0
+    value position is field-fit with game, control.content, start, finish, font, distance, no
+    set control.caret to position
+    when position is less than finish then
+        value after is field-forward with control.content, position
+        value left-width is field-width with game, control.content, start, position, font
+        value right-width is field-width with game, control.content, start, after, font
+        when distance is at least ((left-width plus right-width) over 2.0) then set control.caret to after end when
+    end when
+end paragraph
+
+public draw-field receives game as GameWindow, control as TextField, theme as DisplacerTheme returns nothing begin paragraph
+    value area is control.bounds
+    when area.width is less than 44.0 or area.height is less than 28.0 then give nothing end when
+    value active is control.enabled and control.focused
+    variable border as number is theme.selected
+    variable fill as number is theme.surface
+    when active then set border to theme.primary end when
+    when not control.enabled then set fill to theme.selected end when
+    evaluate draw-rectangle with game, area.x, area.y, area.width, area.height, border
+    value body is inset-box with area, 2.0, 2.0
+    evaluate draw-rectangle with game, body.x, body.y, body.width, body.height, fill
+
+    value font is field-font with control
+    value room is area.width minus 26.0
+    value x is area.x plus 12.0
+    value y is area.y plus (area.height minus font) over 2.0
+    evaluate field-scroll with game, control, font, room
+    variable ink as number is theme.foreground
+    variable source as text is control.content
+    when not control.enabled or source equals "" then set ink to theme.muted end when
+    when source equals "" then set source to control.hint end when
+    value finish is field-fit with game, source, control.first, (the length of source), font, room, no
+    when finish is greater than control.first then
+        value visible is substring with source, control.first, finish minus control.first
+        evaluate draw-text with game, visible, x, y, font, ink
+    end when
+    when active then
+        value distance is field-width with game, control.content, control.first, control.caret, font
+        evaluate draw-rectangle with game, x plus distance, y minus 2.0, 2.0, font plus 4.0, theme.primary
+    end when
+end paragraph

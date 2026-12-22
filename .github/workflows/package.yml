@@ -35,5 +35,5 @@ jobs:
           scripts/build-sdk.sh
       - name: Run a locked consumer with the interpreter and native compiler
         run: python3 -B package/tests/test_package.py --sdk "$PWD/framework/sdk"
-      - name: Verify button pixels with both runtimes on a private display
+      - name: Verify control pixels with both runtimes on a private display
         run: python3 -B package/tests/test_button_display.py --sdk "$PWD/framework/sdk"

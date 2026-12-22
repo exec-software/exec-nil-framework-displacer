@@ -18,7 +18,7 @@ python3 -B tests/test_button_display.py --sdk "$NIL_SDK"
 ```
 
 The display test needs Linux, Xvfb and Mesa software rendering. It starts
-its own X server and compares button pixels in the interpreter and the
+its own X server and compares button and text field pixels in the interpreter and the
 native executable. It reads only the test framebuffer.
 
 Both the package checks and the security audit must pass. Resolve review

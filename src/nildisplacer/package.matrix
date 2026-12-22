@@ -5,6 +5,8 @@ read everything from nillayout
 read nil.std.game
 read everything from nildisplacer.theme
 read everything from nildisplacer.button
+read everything from nildisplacer.viewport
+read everything from nildisplacer.field
 
 !!! A snapshot of the host's state for one row. No hidden focus or selection.
 public Checkbox begin record
