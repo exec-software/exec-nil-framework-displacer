@@ -10,6 +10,8 @@ The application owns the window, input events, focus order, and control state.
 Use the same [layout box](https://github.com/exec-software/exec-nil-framework-layout)
 for drawing and hit testing so a label and its control respond together.
 
+[Support Execute Software on Ko-fi](https://ko-fi.com/execsoftware)
+
 ## Choose a control
 
 | Guide | What to implement |
@@ -84,4 +86,4 @@ python3 -B tests/test_package.py --sdk "$NIL_SDK"
 python3 -B tests/test_button_display.py --sdk "$NIL_SDK"
 ```
 
-[Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Support Execute Software](https://ko-fi.com/execsoftware) · [MIT license](LICENSE) · [Clay palette license](docs/displacer-license.txt)
+[Contributing](CONTRIBUTING.md) · [Contributors](contributors.md) · [Security](SECURITY.md) · [MIT license](LICENSE) · [Clay palette license](docs/displacer-license.txt)
