@@ -8,7 +8,7 @@ from the committed line. It works with the package's pinned SDK.
 ## Create once
 
 Import `nillayout`, `nildisplacer` and `nil.std.game` as in the
-[package guide](../README.md#use-the-package). Keep this record across
+[package guide](../readme.md#use-the-package). Keep this record across
 frames so the caret and horizontal scroll position survive redraws.
 
 ```matrix

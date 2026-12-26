@@ -7,7 +7,7 @@ appearance and decides whether a completed gesture or key press activates it.
 ## One action
 
 Import `nildisplacer`, `nillayout` and `nil.std.game` as shown in the
-[package guide](../README.md#use-the-package). This example keeps the same
+[package guide](../readme.md#use-the-package). This example keeps the same
 button width while a save is running. Call it once per frame. Start the save
 only when it returns `yes`.
 
